@@ -50,8 +50,14 @@ Both `VillaRoom` (server-authoritative physics, door validation & interactions) 
 - `interaction_event`
 - `server_error`
 
-### Reconnection & Security
+### Security & Reconnection
 - `allowReconnection(client, RECONNECTION_SECONDS)` keeps disconnected friends' slots reserved (default 45s).
 - Duplicate `playerId` connections replace the stale session cleanly.
 - Room ownership automatically transfers if the owner leaves.
-- Sliding-window rate limiters protect chat, emotes, and interactions.
+- Sliding-window rate limiters protect chat, emotes, interactions, and drawing strokes (35 strokes/s max).
+
+## Phase 3: Mission Framework & Mini-Games
+- **Concurrent Multi-Room Missions**: `VillaState.missions` maps each `MissionId` (`kitchen_impossible_dinner`, `bedroom_phantom_photo`, `garden_living_drawings`) to an independent `MissionState`, allowing pairs to run Kitchen, Bedroom, and Garden challenges in parallel.
+- **Role Assignment**: Automatic per-room role distribution (`solo_all` for 1-player testing, `recipe_reader`/`ingredient_collector` for Kitchen, `detective` for Bedroom, `artist`/`guesser` for Garden).
+- **Server-Side Authority**: All ingredient checks, mid-game step swaps, photo hotspot discoveries, fuzzy guess matching (`isGuessMatch`), Shadow Match answers, 1-second timers, clue unlocks (`unlockedCluesJson`), and living garden prop spawns (`gardenPropsJson`) are validated exclusively on the server.
+- **Private Artist Prompt**: Drawing target prompts are sent directly to assigned `artist` / `solo_all` clients via `mission_secret` and never leaked in public room state.

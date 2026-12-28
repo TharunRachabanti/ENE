@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-28
 
-## Current Milestone: Phase 2 — Complete 5-Room Villa (Completed)
+## Current Milestone: Phase 3 — Cooperative Mini-Games (Completed)
 
 ### Completed Features
 
@@ -37,9 +37,18 @@ Last updated: 2026-12-28
 - [x] Synced room prop states (`tvChannel`, `bedroomLampOn`, `stoveBubbling`) + subtle door/switch/interaction SFX in `AudioManager`.
 - [x] Multi-room unit tests + live multi-client 5-room WebSocket smoke test.
 
+#### Phase 3: Cooperative Mini-Games & Mission Framework
+- [x] Shared mission types, roles, variants, and fuzzy guess matcher (`packages/shared-types`, `packages/mission-configs/src/missions.ts`) — **2 randomized variants per mini-game** (6 variants total).
+- [x] Authoritative Colyseus mission engine (`apps/multiplayer-server/src/missions/missionEngine.ts`) tracking concurrent missions across rooms in `VillaState`, role assignment (graceful solo/pair/group fallbacks), 1s timer ticks, funny mistakes, mid-game twists, unlocked clues, and living garden props.
+- [x] **Kitchen — *The Impossible Dinner***: Recipe Reader vs Ingredient Collector roles, cryptic riddles, colorful smoke funny mistake messages, mid-game step-swap twist, and clue unlock.
+- [x] **Bedroom — *The Photograph That Never Happened***: Crisp illustrated Canvas2D bedroom photo (`BedroomPhotoArt.ts`), 10s observation phase with **Ready Early**, 4 synced clickable differences, and Silver Crescent Key unlock.
+- [x] **Garden — *The Garden of Living Drawings***: Smooth HTML5 Canvas drawing pad (6 colors, 3 sizes, Undo, Clear) with throttled WebSocket stroke relay, case-insensitive fuzzy guess matching, **No-Drawing Alternative (Shadow Match)** mode with illustrated SVG silhouettes, and live animated garden props spawned right in `VillaRoomScene`.
+- [x] Clean non-blocking **Mission Briefing**, **Active Mission HUD**, and **Mission Results** overlays (`MissionOverlay.ts`) keeping Chat & Quick Messages accessible during gameplay, plus HUD `Play: <Mission>` shortcut and `🔑 X/3 Clues` counter.
+- [x] Offline Solo Preview support for all 3 mini-games.
+- [x] 14/14 unit tests passing + live multi-client WebSocket smoke test completing all 3 mini-games and unlocking all 3 clues.
+
 ### Pending / Remaining Phases
-- **Phase 3 — Mini-games:** *The Impossible Dinner* (Kitchen), *The Photograph That Never Happened* (Bedroom), *The Garden of Living Drawings* (Garden).
-- **Phase 4 — Story Episode 1:** *The Seventh Guest* dialogues, clue sharing across pairs, surprise event manager, *Six Keys of Time* finale, branching endings.
+- **Phase 4 — Story Episode 1:** *The Seventh Guest* opening intro, interconnected clues across pairs, surprise event manager, *Six Keys of Time* finale, branching endings & memory card.
 - **Phase 5 — Persistence:** Supabase Auth (guest/anonymous + linking), PostgreSQL migrations, RLS policies, achievements, session history, group memory cards.
 - **Phase 6 — Mobile & Browser Packaging:** PWA manifest, Capacitor Android/iOS setup, Cloudflare Pages + Colyseus Cloud deployment configs.
 - **Phase 7 — QA & Beta Release:** 6-device stress test, low-end device profiling, security audit, Sentry & PostHog integration.

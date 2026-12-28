@@ -17,6 +17,17 @@ export {
   ROOM_LAYOUTS,
 } from "./rooms.js";
 
+export {
+  COOKING_VARIANTS,
+  DRAWING_VARIANTS,
+  FUNNY_MISTAKE_LINES,
+  GARDEN_PROP_SPOTS,
+  MEMORY_VARIANTS,
+  MISSION_DEFINITIONS,
+  MISSION_LIST,
+  isGuessMatch,
+} from "./missions.js";
+
 export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "fox",

@@ -29,6 +29,35 @@ export const PlayerState = schema(
 
 export type PlayerState = SchemaType<typeof PlayerState>;
 
+export const MissionState = schema(
+  {
+    missionId: t.string().default(""),
+    roomId: t.string().default(""),
+    status: t.string().default("idle"),
+    variantId: t.string().default(""),
+    mode: t.string().default("default"),
+    phaseDetail: t.string().default(""),
+    observeSecondsLeft: t.uint16().default(0),
+    timerSeconds: t.uint16().default(0),
+    progress: t.uint8().default(0),
+    maxProgress: t.uint8().default(0),
+    rolesJson: t.string().default("{}"),
+    assignedPlayersJson: t.string().default("[]"),
+    clueReward: t.string().default(""),
+    funnyEventText: t.string().default(""),
+    foundIdsJson: t.string().default("[]"),
+    twistTriggered: t.boolean().default(false),
+    twistText: t.string().default(""),
+    currentStepIndex: t.uint8().default(0),
+    currentClueText: t.string().default(""),
+    mistakes: t.uint16().default(0),
+    contributionsJson: t.string().default("{}"),
+  },
+  "MissionState"
+);
+
+export type MissionState = SchemaType<typeof MissionState>;
+
 export const VillaState = schema(
   {
     roomCode: t.string().default(""),
@@ -40,7 +69,10 @@ export const VillaState = schema(
     bedroomLampOn: t.boolean().default(true),
     stoveBubbling: t.boolean().default(true),
     musicPlaying: t.boolean().default(false),
+    unlockedCluesJson: t.string().default("[]"),
+    gardenPropsJson: t.string().default("[]"),
     players: t.map(PlayerState),
+    missions: t.map(MissionState),
   },
   "VillaState"
 );

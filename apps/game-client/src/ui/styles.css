@@ -763,6 +763,316 @@ body,
   }
 }
 
+/* ==================================================================
+   PHASE 3: MISSION FRAMEWORK & MINI-GAME OVERLAYS
+   ================================================================== */
+.ene-mission-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 58px 14px 118px 14px;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.ene-mission-card {
+  background: var(--ene-glass);
+  border: 3px solid #fff;
+  outline: 2.5px solid var(--ene-border);
+  border-radius: var(--ene-radius-xl);
+  box-shadow: var(--ene-shadow-lg);
+  padding: 18px 20px;
+  width: min(100%, 490px);
+  max-height: 100%;
+  overflow-y: auto;
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+
+.ene-mission-wide {
+  width: min(100%, 580px);
+}
+
+.ene-mission-title {
+  margin: 2px 0 0;
+  font-family: var(--ene-font-display);
+  font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+  color: var(--ene-walnut);
+}
+
+.ene-mission-desc {
+  margin: 6px 0 10px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ene-walnut-soft);
+}
+
+.ene-mission-steps {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.ene-mission-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ene-meta-pill {
+  background: #fff;
+  border: 1.5px solid var(--ene-border);
+  border-radius: var(--ene-radius-pill);
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.ene-timer {
+  background: #fff3da;
+  border-color: #d99c3c;
+  font-family: var(--ene-font-display);
+}
+
+.ene-role-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ene-role-chip {
+  background: #f0faf5;
+  border: 1.5px solid #9bd1b9;
+  border-radius: var(--ene-radius-pill);
+  padding: 3px 10px;
+  font-size: 0.76rem;
+}
+
+.ene-role-tag {
+  margin-left: 8px;
+  background: var(--ene-teal);
+  color: #fff;
+  border-radius: var(--ene-radius-pill);
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.ene-mode-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ene-mission-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-family: var(--ene-font-display);
+}
+
+.ene-mission-stats {
+  display: flex;
+  gap: 6px;
+}
+
+.ene-progress-track {
+  width: 100%;
+  height: 9px;
+  border-radius: var(--ene-radius-pill);
+  background: rgba(58, 38, 26, 0.14);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.ene-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--ene-sage), var(--ene-amber));
+  transition: width 0.25s ease;
+}
+
+.ene-twist-banner {
+  background: #fff2d6;
+  border: 2px solid #df9b3c;
+  color: #6b410e;
+  border-radius: var(--ene-radius-md);
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.ene-funny-banner {
+  background: #f3e8ff;
+  border: 2px solid #9d72d4;
+  color: #462375;
+  border-radius: var(--ene-radius-md);
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.ene-clue-banner {
+  margin-top: 10px;
+  background: #fff5d9;
+  border: 2px dashed #d69635;
+  border-radius: var(--ene-radius-md);
+  padding: 10px;
+  font-size: 0.88rem;
+}
+
+.ene-recipe-card {
+  background: #fffdf7;
+  border: 2px dashed var(--ene-oak);
+  border-radius: var(--ene-radius-md);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.ene-riddle-text {
+  font-family: var(--ene-font-display);
+  font-size: 1.08rem;
+  color: var(--ene-walnut);
+  margin: 4px 0;
+}
+
+.ene-ingredient-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ene-ing-btn {
+  appearance: none;
+  background: var(--ing-bg, #fff);
+  border: 2.5px solid rgba(58, 38, 26, 0.25);
+  border-radius: var(--ene-radius-md);
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: var(--ene-walnut);
+  transition: transform 0.1s ease;
+}
+
+.ene-ing-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--ene-coral);
+}
+
+.ene-photo-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 520 / 300;
+  border-radius: var(--ene-radius-md);
+  overflow: hidden;
+  border: 3px solid #6e4326;
+  background: #ead9ef;
+}
+
+.ene-photo-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+.ene-photo-hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #1f6948;
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+
+.ene-photo-hotspot.found {
+  background: rgba(84, 158, 123, 0.28);
+  border: 3px solid #f6c15b;
+  box-shadow: 0 0 12px rgba(246, 193, 91, 0.75);
+}
+
+.ene-draw-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: var(--ene-radius-md);
+  border: 3px solid var(--ene-border);
+  background: #fffdf7;
+  touch-action: none;
+  cursor: crosshair;
+  display: block;
+}
+
+.ene-draw-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ene-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  outline: 2px solid rgba(58, 38, 26, 0.3);
+  cursor: pointer;
+}
+
+.ene-swatch.active {
+  outline: 3px solid var(--ene-coral);
+  transform: scale(1.1);
+}
+
+.ene-guess-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ene-shadow-stage {
+  background: radial-gradient(circle, #f7eed6 0%, #e4d0aa 100%);
+  border: 2.5px solid var(--ene-border);
+  border-radius: var(--ene-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  margin: 8px 0;
+}
+
+.ene-shadow-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .ene-ingredient-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .ene-chat-log {
   max-height: 112px;
   overflow-y: auto;

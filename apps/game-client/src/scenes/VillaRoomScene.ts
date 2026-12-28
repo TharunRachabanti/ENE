@@ -7,6 +7,7 @@ import {
   type CharacterId,
   type DoorPortal,
   type EmoteId,
+  type GardenLivingProp,
   type InteractableObject,
   type OutfitId,
   type PlayerSnapshot,
@@ -125,6 +126,8 @@ export class VillaRoomScene extends Phaser.Scene {
   private stoveSteamDots: Phaser.GameObjects.Arc[] = [];
   private gardenRipples: Phaser.GameObjects.Ellipse[] = [];
   private mysteryMotes: Array<{ dot: Phaser.GameObjects.Arc; bx: number; by: number; phase: number }> = [];
+  private gardenProps: GardenLivingProp[] = [];
+  private gardenPropSprites: Phaser.GameObjects.Container[] = [];
 
   private touchVector = { dx: 0, dy: 0 };
   private elapsed = 0;
@@ -239,6 +242,17 @@ export class VillaRoomScene extends Phaser.Scene {
   setTouchVector(dx: number, dy: number): void {
     this.touchVector.dx = Math.max(-1, Math.min(1, dx));
     this.touchVector.dy = Math.max(-1, Math.min(1, dy));
+  }
+
+  setGardenProps(props: GardenLivingProp[]): void {
+    const changed =
+      props.length !== this.gardenProps.length ||
+      props.some((p, i) => p.id !== this.gardenProps[i]?.id);
+    if (!changed) return;
+    this.gardenProps = props;
+    if (this.isSceneReady && this.currentRoomId === "garden") {
+      this.rebuildGardenPropSprites();
+    }
   }
 
   setRoomProps(props: { tvChannel?: number; bedroomLampOn?: boolean; stoveBubbling?: boolean }): void {
@@ -566,6 +580,7 @@ export class VillaRoomScene extends Phaser.Scene {
     this.stoveSteamDots = [];
     this.gardenRipples = [];
     this.mysteryMotes = [];
+    this.gardenPropSprites = [];
 
     if (this.currentRoomId === "living_room") {
       const c = TV_CHANNEL_COLORS[Math.abs(this.tvChannel) % TV_CHANNEL_COLORS.length];
@@ -594,6 +609,7 @@ export class VillaRoomScene extends Phaser.Scene {
         this.gardenRipples.push(ripple);
         this.ambientLayer.add(ripple);
       }
+      this.rebuildGardenPropSprites();
     } else if (this.currentRoomId === "mystery_room") {
       for (let i = 0; i < 14; i++) {
         const bx = Phaser.Math.Between(160, 1120);
@@ -604,6 +620,40 @@ export class VillaRoomScene extends Phaser.Scene {
         this.mysteryMotes.push({ dot, bx, by, phase: Math.random() * Math.PI * 2 });
         this.ambientLayer.add(dot);
       }
+    }
+  }
+
+  private rebuildGardenPropSprites(): void {
+    for (const c of this.gardenPropSprites) c.destroy();
+    this.gardenPropSprites = [];
+    const emojiByType: Record<GardenLivingProp["propType"], string> = {
+      cat_chef: "🐱🍳",
+      elephant_umbrella: "🐘☂️",
+      monkey_bike: "🐒🚲",
+      dancing_uncle: "🕺✨",
+      dino_tea: "🦕🍵",
+      penguin_skate: "🐧🛹",
+    };
+    for (const prop of this.gardenProps) {
+      const container = this.add.container(prop.x, prop.y);
+      const glow = this.add.circle(0, 0, 26, 0xffe99d, 0.35);
+      const badge = this.add.circle(0, 0, 22, 0xfff8ec, 0.94);
+      badge.setStrokeStyle(2.5, 0x3a261a, 0.9);
+      const icon = this.add
+        .text(0, -1, emojiByType[prop.propType] ?? "✨", { fontSize: "18px" })
+        .setOrigin(0.5);
+      const tag = this.add
+        .text(0, 28, prop.label, {
+          fontFamily: "Fredoka, Trebuchet MS, sans-serif",
+          fontSize: "11px",
+          color: "#FFF8EC",
+          backgroundColor: "rgba(58, 38, 26, 0.78)",
+          padding: { x: 6, y: 2 },
+        })
+        .setOrigin(0.5);
+      container.add([glow, badge, icon, tag]);
+      this.ambientLayer.add(container);
+      this.gardenPropSprites.push(container);
     }
   }
 
@@ -625,6 +675,10 @@ export class VillaRoomScene extends Phaser.Scene {
       const t = (this.elapsed * 0.45 + i * 0.5) % 1;
       r.setScale(0.6 + t * 1.15);
       r.setAlpha((1 - t) * 0.55);
+    }
+    for (let i = 0; i < this.gardenPropSprites.length; i++) {
+      const p = this.gardenPropSprites[i];
+      p.y = (this.gardenProps[i]?.y ?? p.y) + Math.sin(this.elapsed * 3.2 + i) * 4;
     }
     for (const m of this.mysteryMotes) {
       m.dot.x = m.bx + Math.sin(this.elapsed * 0.6 + m.phase) * 20;

@@ -3,10 +3,17 @@ import {
   ACCESSORY_LABELS,
   CHARACTER_BY_ID,
   CHARACTERS,
+  COOKING_VARIANTS,
+  DRAWING_VARIANTS,
   EMOTES,
+  FUNNY_MISTAKE_LINES,
+  GARDEN_PROP_SPOTS,
+  MEMORY_VARIANTS,
+  MISSION_DEFINITIONS,
   OUTFIT_LABELS,
   QUICK_MESSAGES,
   ROOM_LAYOUTS,
+  isGuessMatch,
 } from "@ene/mission-configs";
 import {
   ENE_CONSTANTS,
@@ -16,6 +23,9 @@ import {
   type ChatMessagePayload,
   type DoorPortal,
   type EmoteId,
+  type GardenLivingProp,
+  type MissionActionMessage,
+  type MissionId,
   type OutfitId,
   type QuickMessageId,
   type VillaRoomId,
@@ -28,11 +38,13 @@ import {
 } from "../characters/CharacterArt";
 import {
   VillaNetworkClient,
+  type ClientMissionSnapshot,
   type ConnectionStatus,
   type LocalProfile,
   type RoomStateSnapshot,
 } from "../network/VillaNetworkClient";
 import type { RoomPromptTarget, VillaRoomScene } from "../scenes/VillaRoomScene";
+import { MissionOverlayController } from "./MissionOverlay";
 
 type ScreenName = "welcome" | "room_setup" | "character_select" | "lobby" | "living_room";
 type RoomSetupMode = "create" | "join";
@@ -108,6 +120,15 @@ export class EneUIApp {
   private soloTvChannel = 0;
   private soloBedroomLampOn = true;
   private soloStoveBubbling = true;
+  private soloClues = new Set<string>();
+  private soloGardenProps: GardenLivingProp[] = [];
+  private soloMission: ClientMissionSnapshot | null = null;
+  private soloMissionTimer: number | null = null;
+  private soloSecretPrompt = "";
+  private soloCookingSteps: Array<{ id: string; clue: string; ingredientId: string }> = [];
+  private soloVariantIdx = 0;
+  private missionSecrets: Record<string, string> = {};
+  private missionOverlay: MissionOverlayController | null = null;
 
   constructor(
     private readonly uiRoot: HTMLElement,
@@ -143,6 +164,24 @@ export class EneUIApp {
         if (evt.objectId === "living_phone") audioManager.playPhoneRing();
         else if (evt.objectId === "bedroom_lamp") audioManager.playSwitch();
         else audioManager.playPop();
+      },
+      onMissionEvent: (evt) => {
+        if (evt.roomId === this.currentRoomId) {
+          this.showToast(evt.text);
+          if (evt.kind === "complete") audioManager.playChime();
+          else if (evt.kind === "correct") audioManager.playEmote();
+          else if (evt.kind === "funny" || evt.kind === "failed") audioManager.playDoorLocked();
+          else audioManager.playPop();
+        }
+      },
+      onMissionSecret: (payload) => {
+        this.missionSecrets[payload.missionId] = payload.prompt;
+        this.refreshMissionOverlay();
+      },
+      onMissionDrawStroke: (payload) => {
+        if (this.missionOverlay?.getActiveMissionId() === payload.missionId) {
+          this.missionOverlay.applyRemoteStroke(payload.stroke);
+        }
       },
       onServerError: (message) => {
         this.errorMessage = message;
@@ -202,8 +241,11 @@ export class EneUIApp {
         bedroomLampOn: snapshot.bedroomLampOn,
         stoveBubbling: snapshot.stoveBubbling,
       });
+      scene?.setGardenProps(snapshot.gardenProps);
       this.updateHudCountDOM();
       this.updateMiniMapDOM();
+      this.updateMissionBadgeDOM();
+      this.refreshMissionOverlay();
     }
   }
 
@@ -282,9 +324,278 @@ export class EneUIApp {
     if (!scene) return;
     this.currentRoomId = door.targetRoom;
     scene.transitionToRoom(door.targetRoom, door.targetX, door.targetY);
+    scene.setGardenProps(this.soloGardenProps);
     this.updateHudCountDOM();
     this.updateMiniMapDOM();
+    this.updateMissionBadgeDOM();
+    this.refreshMissionOverlay();
     this.showToast(`Entered the ${ROOM_LAYOUTS[door.targetRoom].name}`);
+  }
+
+  private getRoomMissionId(roomId: VillaRoomId): MissionId | null {
+    if (roomId === "kitchen") return "kitchen_impossible_dinner";
+    if (roomId === "bedroom") return "bedroom_phantom_photo";
+    if (roomId === "garden") return "garden_living_drawings";
+    return null;
+  }
+
+  private openRoomMissionBriefing(missionId: MissionId): void {
+    if (this.playMode === "online") {
+      this.network.sendMissionOpenBriefing(missionId);
+      return;
+    }
+    const def = MISSION_DEFINITIONS[missionId];
+    this.soloMission = {
+      missionId,
+      roomId: def.roomId,
+      status: "briefing",
+      variantId: "",
+      mode: "default",
+      phaseDetail: "",
+      observeSecondsLeft: 0,
+      timerSeconds: def.durationSeconds,
+      progress: 0,
+      maxProgress: 0,
+      roles: { solo_local: "solo_all" },
+      assignedPlayers: ["solo_local"],
+      clueReward: def.clueRewardTitle,
+      funnyEventText: "",
+      foundIds: [],
+      twistTriggered: false,
+      twistText: "",
+      currentStepIndex: 0,
+      currentClueText: "",
+      mistakes: 0,
+      contributions: { solo_local: 0 },
+    };
+    this.refreshMissionOverlay();
+  }
+
+  private startSoloMission(missionId: MissionId, mode: "default" | "alt"): void {
+    if (this.soloMissionTimer) window.clearInterval(this.soloMissionTimer);
+    const def = MISSION_DEFINITIONS[missionId];
+
+    if (missionId === "kitchen_impossible_dinner") {
+      this.soloVariantIdx = Math.floor(Math.random() * COOKING_VARIANTS.length);
+      const v = COOKING_VARIANTS[this.soloVariantIdx];
+      this.soloCookingSteps = v.steps.map((s) => ({ ...s }));
+      this.soloMission = {
+        missionId,
+        roomId: def.roomId,
+        status: "active",
+        variantId: v.id,
+        mode: "default",
+        phaseDetail: "cooking",
+        observeSecondsLeft: 0,
+        timerSeconds: def.durationSeconds,
+        progress: 0,
+        maxProgress: v.steps.length,
+        roles: { solo_local: "solo_all" },
+        assignedPlayers: ["solo_local"],
+        clueReward: def.clueRewardTitle,
+        funnyEventText: "",
+        foundIds: [],
+        twistTriggered: false,
+        twistText: "",
+        currentStepIndex: 0,
+        currentClueText: this.soloCookingSteps[0].clue,
+        mistakes: 0,
+        contributions: { solo_local: 0 },
+      };
+    } else if (missionId === "bedroom_phantom_photo") {
+      this.soloVariantIdx = Math.floor(Math.random() * MEMORY_VARIANTS.length);
+      const v = MEMORY_VARIANTS[this.soloVariantIdx];
+      this.soloMission = {
+        missionId,
+        roomId: def.roomId,
+        status: "active",
+        variantId: v.id,
+        mode: "default",
+        phaseDetail: "observe",
+        observeSecondsLeft: v.observeSeconds,
+        timerSeconds: def.durationSeconds,
+        progress: 0,
+        maxProgress: v.hotspots.length,
+        roles: { solo_local: "solo_all" },
+        assignedPlayers: ["solo_local"],
+        clueReward: def.clueRewardTitle,
+        funnyEventText: "",
+        foundIds: [],
+        twistTriggered: false,
+        twistText: "",
+        currentStepIndex: 0,
+        currentClueText: "",
+        mistakes: 0,
+        contributions: { solo_local: 0 },
+      };
+    } else {
+      this.soloVariantIdx = Math.floor(Math.random() * DRAWING_VARIANTS.length);
+      const v = DRAWING_VARIANTS[this.soloVariantIdx];
+      this.soloSecretPrompt =
+        mode === "alt" ? v.shadowRounds[0].correctAnswer : v.rounds[0].prompt;
+      this.soloMission = {
+        missionId,
+        roomId: def.roomId,
+        status: "active",
+        variantId: v.id,
+        mode,
+        phaseDetail: mode === "alt" ? "shadow" : "draw",
+        observeSecondsLeft: 0,
+        timerSeconds: def.durationSeconds,
+        progress: 0,
+        maxProgress: mode === "alt" ? v.shadowRounds.length : v.rounds.length,
+        roles: { solo_local: "solo_all" },
+        assignedPlayers: ["solo_local"],
+        clueReward: def.clueRewardTitle,
+        funnyEventText: "",
+        foundIds: [],
+        twistTriggered: false,
+        twistText: "",
+        currentStepIndex: 0,
+        currentClueText: "",
+        mistakes: 0,
+        contributions: { solo_local: 0 },
+      };
+    }
+
+    this.soloMissionTimer = window.setInterval(() => {
+      if (!this.soloMission || this.soloMission.status !== "active") return;
+      if (
+        this.soloMission.missionId === "bedroom_phantom_photo" &&
+        this.soloMission.phaseDetail === "observe"
+      ) {
+        this.soloMission.observeSecondsLeft = Math.max(0, this.soloMission.observeSecondsLeft - 1);
+        if (this.soloMission.observeSecondsLeft <= 0) {
+          this.soloMission.phaseDetail = "spot";
+        }
+      } else {
+        this.soloMission.timerSeconds = Math.max(0, this.soloMission.timerSeconds - 1);
+        if (this.soloMission.timerSeconds <= 0) {
+          this.soloMission.status = "failed";
+          this.soloMission.funnyEventText = "Time's up! Give it another playful try!";
+          audioManager.playDoorLocked();
+        }
+      }
+      this.refreshMissionOverlay();
+    }, 1000);
+
+    audioManager.playChime();
+    this.refreshMissionOverlay();
+  }
+
+  private handleSoloMissionAction(msg: MissionActionMessage): void {
+    const m = this.soloMission;
+    if (!m || m.status !== "active") return;
+
+    if (m.missionId === "kitchen_impossible_dinner" && msg.actionType === "pick_ingredient") {
+      const v = COOKING_VARIANTS[this.soloVariantIdx] ?? COOKING_VARIANTS[0];
+      const step = this.soloCookingSteps[m.currentStepIndex];
+      if (step && msg.value === step.ingredientId) {
+        m.foundIds.push(step.id);
+        m.progress += 1;
+        m.currentStepIndex += 1;
+        m.contributions.solo_local = (m.contributions.solo_local ?? 0) + 1;
+        m.funnyEventText = "";
+        audioManager.playEmote();
+
+        if (!m.twistTriggered && m.currentStepIndex === v.twistAtStep && m.currentStepIndex + 1 < this.soloCookingSteps.length) {
+          m.twistTriggered = true;
+          m.twistText = v.twistMessage;
+          m.funnyEventText = v.twistMessage;
+          const a = this.soloCookingSteps[m.currentStepIndex];
+          this.soloCookingSteps[m.currentStepIndex] = this.soloCookingSteps[m.currentStepIndex + 1];
+          this.soloCookingSteps[m.currentStepIndex + 1] = a;
+        }
+
+        if (m.progress >= m.maxProgress) {
+          m.status = "success";
+          m.funnyEventText = "Bon appétit! Clue note discovered in the steam!";
+          this.soloClues.add(MISSION_DEFINITIONS[m.missionId].clueRewardId);
+          audioManager.playChime();
+        } else {
+          m.currentClueText = this.soloCookingSteps[m.currentStepIndex]?.clue ?? "";
+        }
+      } else {
+        m.mistakes += 1;
+        m.funnyEventText = FUNNY_MISTAKE_LINES.kitchen[m.mistakes % FUNNY_MISTAKE_LINES.kitchen.length];
+        audioManager.playDoorLocked();
+      }
+    } else if (m.missionId === "bedroom_phantom_photo") {
+      if (msg.actionType === "ready_to_spot") {
+        m.phaseDetail = "spot";
+        m.observeSecondsLeft = 0;
+        audioManager.playPop();
+      } else if (msg.actionType === "spot_difference") {
+        const v = MEMORY_VARIANTS[this.soloVariantIdx] ?? MEMORY_VARIANTS[0];
+        const spot = v.hotspots.find((h) => h.id === msg.value);
+        if (spot && !m.foundIds.includes(spot.id)) {
+          m.foundIds.push(spot.id);
+          m.progress += 1;
+          m.contributions.solo_local = (m.contributions.solo_local ?? 0) + 1;
+          m.funnyEventText = `Spotted: ${spot.label}!`;
+          audioManager.playEmote();
+          if (m.progress >= m.maxProgress) {
+            m.status = "success";
+            m.funnyEventText = "Click! Secret crescent drawer popped open — Silver Key discovered!";
+            this.soloClues.add(MISSION_DEFINITIONS[m.missionId].clueRewardId);
+            audioManager.playChime();
+          }
+        } else if (!spot) {
+          m.mistakes += 1;
+          m.funnyEventText = FUNNY_MISTAKE_LINES.bedroom[m.mistakes % FUNNY_MISTAKE_LINES.bedroom.length];
+          audioManager.playDoorLocked();
+        }
+      }
+    } else if (m.missionId === "garden_living_drawings") {
+      const v = DRAWING_VARIANTS[this.soloVariantIdx] ?? DRAWING_VARIANTS[0];
+      const roundIdx = m.currentStepIndex;
+      const matched =
+        m.mode === "alt"
+          ? msg.value === v.shadowRounds[roundIdx]?.correctAnswer
+          : isGuessMatch(
+              msg.value,
+              v.rounds[roundIdx]?.prompt ?? "",
+              v.rounds[roundIdx]?.aliases ?? []
+            );
+
+      if (matched) {
+        const item = m.mode === "alt" ? v.shadowRounds[roundIdx] : v.rounds[roundIdx];
+        const label = m.mode === "alt" ? v.shadowRounds[roundIdx].correctAnswer : v.rounds[roundIdx].prompt;
+        m.foundIds.push(item.id);
+        m.progress += 1;
+        m.currentStepIndex += 1;
+        m.contributions.solo_local = (m.contributions.solo_local ?? 0) + 1;
+        m.funnyEventText = `Poof! "${label}" sprang to life in the Garden!`;
+        const pt = GARDEN_PROP_SPOTS[this.soloGardenProps.length % GARDEN_PROP_SPOTS.length];
+        this.soloGardenProps.push({
+          id: `solo_prop_${Date.now()}`,
+          propType: item.propType,
+          label,
+          x: pt.x,
+          y: pt.y,
+        });
+        this.getVillaScene()?.setGardenProps([...this.soloGardenProps]);
+        this.missionOverlay?.applyRemoteStroke({ points: [], color: "#3A261A", size: 4, isClear: true });
+        audioManager.playEmote();
+
+        if (m.progress >= m.maxProgress) {
+          m.status = "success";
+          this.soloClues.add(MISSION_DEFINITIONS[m.missionId].clueRewardId);
+          audioManager.playChime();
+        } else {
+          this.soloSecretPrompt =
+            m.mode === "alt"
+              ? v.shadowRounds[m.currentStepIndex]?.correctAnswer ?? ""
+              : v.rounds[m.currentStepIndex]?.prompt ?? "";
+        }
+      } else {
+        m.mistakes += 1;
+        m.funnyEventText = FUNNY_MISTAKE_LINES.garden[m.mistakes % FUNNY_MISTAKE_LINES.garden.length];
+        audioManager.playDoorLocked();
+      }
+    }
+
+    this.refreshMissionOverlay();
   }
 
   private handleInteraction(objectId: string): void {
@@ -323,14 +634,11 @@ export class EneUIApp {
       );
       audioManager.playSwitch();
     } else if (obj.action === "stove") {
-      this.soloStoveBubbling = !this.soloStoveBubbling;
-      scene.setRoomProps({ stoveBubbling: this.soloStoveBubbling });
-      this.showToast(
-        this.soloStoveBubbling
-          ? "The soup pot bubbles happily with golden steam!"
-          : "You turned the burner down to simmer."
-      );
-      audioManager.playPop();
+      this.openRoomMissionBriefing("kitchen_impossible_dinner");
+    } else if (obj.id === "bedroom_photos") {
+      this.openRoomMissionBriefing("bedroom_phantom_photo");
+    } else if (obj.id === "garden_easel") {
+      this.openRoomMissionBriefing("garden_living_drawings");
     } else if (obj.action === "phone") {
       audioManager.playPhoneRing();
       this.showToast(`"Click... seven chairs await you in the kitchen." The line goes quiet!`);
@@ -356,6 +664,12 @@ export class EneUIApp {
     this.openModal = "none";
     this.hudTray = "none";
     this.nearbyTarget = null;
+    if (this.soloMissionTimer) {
+      window.clearInterval(this.soloMissionTimer);
+      this.soloMissionTimer = null;
+    }
+    this.soloMission = null;
+    this.missionOverlay = null;
     if (this.playMode === "online" && this.network.isConnected()) {
       await this.network.leaveRoom();
     }
@@ -969,6 +1283,8 @@ export class EneUIApp {
             <span>${isOnline ? `Villa ${escapeHtml(this.roomSnapshot?.roomCode ?? "")}` : "Solo Preview (Offline)"}</span>
           </div>
           <div class="ene-hud-pill" id="hud-player-count">👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${escapeHtml(roomName)}</div>
+          <button class="ene-btn ene-btn-primary ene-btn-sm interactive" id="hud-mission-btn" style="display:none; min-height:32px; padding:4px 12px;"></button>
+          <div class="ene-hud-pill" id="hud-clues-pill">🔑 0/3</div>
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
           <div class="ene-hud-pill-group">
@@ -978,6 +1294,8 @@ export class EneUIApp {
           <div class="ene-minimap" id="hud-minimap" aria-label="Villa mini-map"></div>
         </div>
       </div>
+
+      <div id="hud-mission-overlay"></div>
 
       <button class="ene-prompt-banner interactive" id="hud-prompt" style="display:none;"></button>
 
@@ -1006,6 +1324,10 @@ export class EneUIApp {
     hud.querySelector("#hud-prompt")?.addEventListener("click", () => {
       this.getVillaScene()?.triggerNearby();
     });
+    hud.querySelector("#hud-mission-btn")?.addEventListener("click", () => {
+      const mid = this.getRoomMissionId(this.currentRoomId);
+      if (mid) this.openRoomMissionBriefing(mid);
+    });
 
     hud.querySelector("#hud-btn-emotes")?.addEventListener("click", () => {
       this.hudTray = this.hudTray === "emotes" ? "none" : "emotes";
@@ -1022,10 +1344,45 @@ export class EneUIApp {
     );
 
     setTimeout(() => {
+      const overlayHost = this.uiRoot.querySelector("#hud-mission-overlay") as HTMLElement | null;
+      if (overlayHost) {
+        this.missionOverlay = new MissionOverlayController(overlayHost, {
+          onStartMission: (missionId, mode) => {
+            if (this.playMode === "online") {
+              this.network.sendMissionStart(missionId, mode);
+            } else {
+              this.startSoloMission(missionId, mode);
+            }
+          },
+          onAction: (msg) => {
+            if (this.playMode === "online") {
+              this.network.sendMissionAction(msg);
+            } else {
+              this.handleSoloMissionAction(msg);
+            }
+          },
+          onDrawStroke: (missionId, stroke) => {
+            if (this.playMode === "online") {
+              this.network.sendMissionDrawStroke(missionId, stroke);
+            }
+          },
+          onDismiss: (missionId) => {
+            if (this.playMode === "online") {
+              this.network.sendMissionDismissResults(missionId);
+            } else {
+              if (this.soloMissionTimer) window.clearInterval(this.soloMissionTimer);
+              this.soloMission = null;
+              this.refreshMissionOverlay();
+            }
+          },
+        });
+      }
       this.updateChatContainerDOM();
       this.updateStatusDotDOM();
       this.updatePromptDOM();
       this.updateMiniMapDOM();
+      this.updateMissionBadgeDOM();
+      this.refreshMissionOverlay();
     }, 0);
 
     return hud;
@@ -1227,6 +1584,87 @@ export class EneUIApp {
         ? (this.roomSnapshot?.players.filter((p) => p.isConnected).length ?? 1)
         : 1;
     el.textContent = `👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${ROOM_LAYOUTS[this.currentRoomId].name}`;
+    this.updateMissionBadgeDOM();
+  }
+
+  private updateMissionBadgeDOM(): void {
+    const btn = this.uiRoot.querySelector("#hud-mission-btn") as HTMLElement | null;
+    if (btn) {
+      const mid = this.getRoomMissionId(this.currentRoomId);
+      if (mid) {
+        btn.style.display = "inline-flex";
+        const active =
+          this.playMode === "online"
+            ? this.roomSnapshot?.missions[mid]
+            : this.soloMission?.missionId === mid
+              ? this.soloMission
+              : null;
+        btn.textContent =
+          active && active.status === "active"
+            ? `🎮 ${MISSION_DEFINITIONS[mid].title} (${active.timerSeconds}s)`
+            : `🎯 Play: ${MISSION_DEFINITIONS[mid].title}`;
+      } else {
+        btn.style.display = "none";
+      }
+    }
+
+    const cluesEl = this.uiRoot.querySelector("#hud-clues-pill");
+    if (cluesEl) {
+      const n =
+        this.playMode === "online"
+          ? (this.roomSnapshot?.unlockedClues.length ?? 0)
+          : this.soloClues.size;
+      cluesEl.textContent = `🔑 ${n}/3 Clues`;
+    }
+  }
+
+  private refreshMissionOverlay(): void {
+    if (!this.missionOverlay) return;
+    const mid = this.getRoomMissionId(this.currentRoomId);
+    if (!mid) {
+      this.missionOverlay.clear();
+      return;
+    }
+
+    if (this.playMode === "online") {
+      const m = this.roomSnapshot?.missions[mid] ?? null;
+      this.missionOverlay.render(
+        m,
+        this.network.getSessionId(),
+        this.roomSnapshot?.players ?? [],
+        this.missionSecrets[mid] ?? ""
+      );
+    } else {
+      const m = this.soloMission && this.soloMission.missionId === mid ? this.soloMission : null;
+      this.missionOverlay.render(
+        m,
+        "solo_local",
+        [
+          {
+            sessionId: "solo_local",
+            playerId: "solo",
+            displayName: this.profile.displayName,
+            characterId: this.profile.characterId,
+            outfitId: this.profile.outfitId,
+            accessoryId: this.profile.accessoryId,
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            facing: "right",
+            anim: "idle",
+            currentRoom: this.currentRoomId,
+            isReady: true,
+            isOwner: true,
+            isConnected: true,
+            activeEmote: "",
+            emoteUntil: 0,
+            seatedAtId: "",
+          },
+        ],
+        this.soloSecretPrompt
+      );
+    }
   }
 
   private updateStatusDotDOM(): void {

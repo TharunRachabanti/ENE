@@ -3,6 +3,7 @@ import { CloseCode, Room, type Client } from "colyseus";
 import {
   EMOTE_BY_ID,
   LIVING_ROOM_LAYOUT,
+  MISSION_DEFINITIONS,
   QUICK_MESSAGE_BY_ID,
   ROOM_LAYOUTS,
 } from "@ene/mission-configs";
@@ -12,7 +13,13 @@ import {
   type ChatSendMessage,
   type EmoteMessage,
   type EnterDoorMessage,
+  type GardenLivingProp,
   type InteractMessage,
+  type MissionActionMessage,
+  type MissionBriefingMessage,
+  type MissionDrawStrokeMessage,
+  type MissionId,
+  type MissionStartMessage,
   type MoveInputMessage,
   type RoomTransitionEvent,
   type SelectProfileMessage,
@@ -27,7 +34,17 @@ import {
   sanitizeChatMessage,
   sanitizeDisplayName,
 } from "@ene/utilities";
-import { PlayerState, VillaState } from "../state/VillaState.js";
+import { MissionState, PlayerState, VillaState } from "../state/VillaState.js";
+import {
+  applyMissionAction,
+  createIdleMissionRecord,
+  getActiveCookingClue,
+  isValidMissionId,
+  openMissionBriefing,
+  startMissionRecord,
+  tickMissionSecond,
+  type RuntimeMissionRecord,
+} from "../missions/missionEngine.js";
 import {
   isFiniteNumber,
   isValidAccessoryId,
@@ -81,9 +98,14 @@ export class VillaRoom extends Room<{ state: VillaState }> {
   private readonly chatLimiter = new SlidingWindowRateLimiter(6, 4000);
   private readonly emoteLimiter = new SlidingWindowRateLimiter(4, 2500);
   private readonly interactLimiter = new SlidingWindowRateLimiter(8, 2500);
+  private readonly drawLimiter = new SlidingWindowRateLimiter(35, 1000);
   private readonly chatHistory: ChatMessagePayload[] = [];
   private readonly playerInputs = new Map<string, { dx: number; dy: number; lastMoveAt: number }>();
   private readonly lastTransitionAt = new Map<string, number>();
+  private readonly runtimeMissions = new Map<MissionId, RuntimeMissionRecord>();
+  private readonly unlockedClues = new Set<string>();
+  private readonly gardenProps: GardenLivingProp[] = [];
+  private missionTickTimer: ReturnType<typeof setInterval> | null = null;
   private readonly lastDtTick = 1000 / 20; // 20 Hz simulation tick
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectionSeconds: number = ENE_CONSTANTS.RECONNECTION_SECONDS;
@@ -134,6 +156,30 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     this.onMessage("enter_door", (client, msg: EnterDoorMessage) => {
       this.handleEnterDoor(client, msg);
     });
+    this.onMessage("mission_open_briefing", (client, msg: MissionBriefingMessage) => {
+      this.handleMissionOpenBriefing(client, msg);
+    });
+    this.onMessage("mission_start", (client, msg: MissionStartMessage) => {
+      this.handleMissionStart(client, msg);
+    });
+    this.onMessage("mission_action", (client, msg: MissionActionMessage) => {
+      this.handleMissionAction(client, msg);
+    });
+    this.onMessage("mission_draw_stroke", (client, msg: MissionDrawStrokeMessage) => {
+      this.handleMissionDrawStroke(client, msg);
+    });
+    this.onMessage("mission_dismiss_results", (client, msg: MissionBriefingMessage) => {
+      this.handleMissionDismissResults(client, msg);
+    });
+
+    // Initialize all 3 cooperative villa missions cleanly in idle state
+    (Object.keys(MISSION_DEFINITIONS) as MissionId[]).forEach((id) => {
+      const rec = createIdleMissionRecord(id);
+      this.runtimeMissions.set(id, rec);
+      this.syncMissionToState(rec);
+    });
+
+    this.missionTickTimer = setInterval(() => this.tickMissions(), 1000);
 
     // Server-authoritative simulation tick (movement + emote expiry)
     this.setSimulationInterval((deltaTime) => this.tick(deltaTime), this.lastDtTick);
@@ -221,6 +267,10 @@ export class VillaRoom extends Room<{ state: VillaState }> {
 
   onDispose(): void {
     this.clearCountdown();
+    if (this.missionTickTimer) {
+      clearInterval(this.missionTickTimer);
+      this.missionTickTimer = null;
+    }
     activeRoomsByCode.delete(this.state.roomCode);
     roomSnapshotRegistry.delete(this.roomId);
     console.log(`[ENE] VillaRoom disposed: roomId=${this.roomId} code=${this.state.roomCode}`);
@@ -237,6 +287,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     this.chatLimiter.clear(sessionId);
     this.emoteLimiter.clear(sessionId);
     this.interactLimiter.clear(sessionId);
+    this.drawLimiter.clear(sessionId);
 
     if (wasOwner) {
       let nextOwnerId = "";
@@ -544,13 +595,28 @@ export class VillaRoom extends Room<{ state: VillaState }> {
       });
     } else if (obj.action === "stove") {
       this.state.stoveBubbling = !this.state.stoveBubbling;
+      this.handleMissionOpenBriefing(client, { missionId: "kitchen_impossible_dinner" });
       this.broadcast("interaction_event", {
         sessionId: client.sessionId,
         objectId: obj.id,
         roomId: currentRoomId,
-        feedback: this.state.stoveBubbling
-          ? "The soup pot bubbles happily with golden steam!"
-          : "You turned the burner down to simmer.",
+        feedback: "Opening Kitchen Mission: The Impossible Dinner!",
+      });
+    } else if (obj.id === "bedroom_photos") {
+      this.handleMissionOpenBriefing(client, { missionId: "bedroom_phantom_photo" });
+      this.broadcast("interaction_event", {
+        sessionId: client.sessionId,
+        objectId: obj.id,
+        roomId: currentRoomId,
+        feedback: "Opening Bedroom Mission: The Photograph That Never Happened!",
+      });
+    } else if (obj.id === "garden_easel") {
+      this.handleMissionOpenBriefing(client, { missionId: "garden_living_drawings" });
+      this.broadcast("interaction_event", {
+        sessionId: client.sessionId,
+        objectId: obj.id,
+        roomId: currentRoomId,
+        feedback: "Opening Garden Mission: The Garden of Living Drawings!",
       });
     } else if (obj.action === "phone") {
       this.broadcast("interaction_event", {
@@ -627,6 +693,205 @@ export class VillaRoom extends Room<{ state: VillaState }> {
         }
       }
     }
+  }
+
+  private getPlayersInRoom(roomId: VillaRoomId): string[] {
+    const ids: string[] = [];
+    for (const [sid, p] of this.state.players.entries()) {
+      if (p.isConnected && p.currentRoom === roomId) {
+        ids.push(sid);
+      }
+    }
+    return ids;
+  }
+
+  private handleMissionOpenBriefing(client: Client, msg: MissionBriefingMessage): void {
+    if (!msg || !isValidMissionId(msg.missionId)) return;
+    const def = MISSION_DEFINITIONS[msg.missionId];
+    const existing = this.runtimeMissions.get(msg.missionId);
+    if (existing && existing.snapshot.status === "active") return;
+
+    const roomPlayers = this.getPlayersInRoom(def.roomId);
+    const assigned = roomPlayers.includes(client.sessionId)
+      ? roomPlayers
+      : [client.sessionId, ...roomPlayers];
+
+    const record = openMissionBriefing(msg.missionId, assigned);
+    this.runtimeMissions.set(msg.missionId, record);
+    this.syncMissionToState(record);
+  }
+
+  private handleMissionStart(client: Client, msg: MissionStartMessage): void {
+    if (!msg || !isValidMissionId(msg.missionId)) return;
+    const def = MISSION_DEFINITIONS[msg.missionId];
+    const roomPlayers = this.getPlayersInRoom(def.roomId);
+    const assigned = roomPlayers.includes(client.sessionId)
+      ? roomPlayers
+      : [client.sessionId, ...roomPlayers];
+    const mode = msg.mode === "alt" ? "alt" : "default";
+
+    const record = startMissionRecord(msg.missionId, assigned, mode);
+    this.runtimeMissions.set(msg.missionId, record);
+    this.syncMissionToState(record);
+    this.sendSecretPromptIfNeeded(record);
+    this.broadcast("mission_event", {
+      missionId: msg.missionId,
+      roomId: def.roomId,
+      kind: "twist",
+      text: `${def.title} has started!`,
+    });
+  }
+
+  private handleMissionAction(client: Client, msg: MissionActionMessage): void {
+    if (!msg || !isValidMissionId(msg.missionId)) return;
+    const record = this.runtimeMissions.get(msg.missionId);
+    const player = this.state.players.get(client.sessionId);
+    if (!record || !player || record.snapshot.status !== "active") return;
+
+    // Auto-include late-joining friend currently in the room as guesser/detective
+    if (!record.snapshot.assignedPlayers.includes(client.sessionId)) {
+      record.snapshot.assignedPlayers.push(client.sessionId);
+      record.snapshot.roles[client.sessionId] =
+        msg.missionId === "garden_living_drawings"
+          ? "guesser"
+          : msg.missionId === "bedroom_phantom_photo"
+            ? "detective"
+            : "ingredient_collector";
+    }
+
+    const outcome = applyMissionAction(
+      record,
+      client.sessionId,
+      player.displayName,
+      msg,
+      this.gardenProps.length
+    );
+
+    if (outcome.clueUnlocked) {
+      this.unlockedClues.add(outcome.clueUnlocked.id);
+      this.state.unlockedCluesJson = JSON.stringify(Array.from(this.unlockedClues));
+    }
+    if (outcome.spawnedProp) {
+      this.gardenProps.push(outcome.spawnedProp);
+      this.state.gardenPropsJson = JSON.stringify(this.gardenProps);
+    }
+    if (outcome.clearDrawing) {
+      this.broadcast("mission_draw_stroke", {
+        missionId: msg.missionId,
+        stroke: { points: [], color: "#3A261A", size: 4, isClear: true },
+      });
+    }
+
+    this.syncMissionToState(record);
+    this.sendSecretPromptIfNeeded(record);
+    for (const evt of outcome.events) {
+      this.broadcast("mission_event", evt);
+    }
+  }
+
+  private handleMissionDrawStroke(client: Client, msg: MissionDrawStrokeMessage): void {
+    if (!msg || msg.missionId !== "garden_living_drawings" || !msg.stroke) return;
+    const record = this.runtimeMissions.get("garden_living_drawings");
+    if (!record || record.snapshot.status !== "active" || record.snapshot.mode !== "default") return;
+    const role = record.snapshot.roles[client.sessionId];
+    if (role !== "artist" && role !== "solo_all") return;
+    if (!this.drawLimiter.allow(client.sessionId)) return;
+
+    const cleanPoints = Array.isArray(msg.stroke.points)
+      ? msg.stroke.points
+          .slice(0, 60)
+          .filter((pt) => pt && isFiniteNumber(pt.x) && isFiniteNumber(pt.y))
+          .map((pt) => ({
+            x: Math.max(0, Math.min(1, pt.x)),
+            y: Math.max(0, Math.min(1, pt.y)),
+          }))
+      : [];
+
+    this.broadcast(
+      "mission_draw_stroke",
+      {
+        missionId: msg.missionId,
+        stroke: {
+          points: cleanPoints,
+          color: typeof msg.stroke.color === "string" ? msg.stroke.color.slice(0, 16) : "#3A261A",
+          size: isFiniteNumber(msg.stroke.size) ? Math.max(2, Math.min(20, msg.stroke.size)) : 5,
+          isClear: Boolean(msg.stroke.isClear),
+          isUndo: Boolean(msg.stroke.isUndo),
+        },
+      },
+      { except: client }
+    );
+  }
+
+  private handleMissionDismissResults(client: Client, msg: MissionBriefingMessage): void {
+    if (!msg || !isValidMissionId(msg.missionId)) return;
+    const rec = this.runtimeMissions.get(msg.missionId);
+    if (!rec) return;
+    if (rec.snapshot.status === "briefing" || rec.snapshot.status === "success" || rec.snapshot.status === "failed") {
+      const idle = createIdleMissionRecord(msg.missionId);
+      this.runtimeMissions.set(msg.missionId, idle);
+      this.syncMissionToState(idle);
+      void client;
+    }
+  }
+
+  private sendSecretPromptIfNeeded(record: RuntimeMissionRecord): void {
+    if (record.snapshot.missionId !== "garden_living_drawings") return;
+    if (record.snapshot.status !== "active" || record.snapshot.mode !== "default") return;
+    if (!record.activeSecretPrompt) return;
+
+    for (const c of this.clients) {
+      const role = record.snapshot.roles[c.sessionId];
+      if (role === "artist" || role === "solo_all") {
+        c.send("mission_secret", {
+          missionId: record.snapshot.missionId,
+          prompt: record.activeSecretPrompt,
+          roundIndex: record.currentRoundIndex,
+        });
+      }
+    }
+  }
+
+  private tickMissions(): void {
+    for (const record of this.runtimeMissions.values()) {
+      if (record.snapshot.status !== "active") continue;
+      const events = tickMissionSecond(record);
+      this.syncMissionToState(record);
+      for (const evt of events) {
+        this.broadcast("mission_event", evt);
+      }
+    }
+  }
+
+  private syncMissionToState(record: RuntimeMissionRecord): void {
+    const s = record.snapshot;
+    let stateObj = this.state.missions.get(s.missionId);
+    if (!stateObj) {
+      stateObj = new MissionState();
+      this.state.missions.set(s.missionId, stateObj);
+    }
+    stateObj.missionId = s.missionId;
+    stateObj.roomId = s.roomId;
+    stateObj.status = s.status;
+    stateObj.variantId = s.variantId;
+    stateObj.mode = s.mode;
+    stateObj.phaseDetail = s.phaseDetail;
+    stateObj.observeSecondsLeft = s.observeSecondsLeft;
+    stateObj.timerSeconds = s.timerSeconds;
+    stateObj.progress = s.progress;
+    stateObj.maxProgress = s.maxProgress;
+    stateObj.rolesJson = JSON.stringify(s.roles);
+    stateObj.assignedPlayersJson = JSON.stringify(s.assignedPlayers);
+    stateObj.clueReward = s.clueReward;
+    stateObj.funnyEventText = s.funnyEventText;
+    stateObj.foundIdsJson = JSON.stringify(s.foundIds);
+    stateObj.twistTriggered = s.twistTriggered;
+    stateObj.twistText = s.twistText;
+    stateObj.currentStepIndex = s.currentStepIndex;
+    const cookingClue = getActiveCookingClue(record);
+    stateObj.currentClueText = cookingClue?.currentClue ?? "";
+    stateObj.mistakes = s.mistakes;
+    stateObj.contributionsJson = JSON.stringify(s.contributions);
   }
 
   private broadcastSystemMessage(text: string): void {

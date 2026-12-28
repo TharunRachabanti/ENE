@@ -209,6 +209,173 @@ export interface RoomTransitionEvent {
   doorId: string;
 }
 
+// ------------------------------------------------------------------
+// Phase 3: Mission Framework & Cooperative Mini-Games
+// ------------------------------------------------------------------
+export type MissionId =
+  | "kitchen_impossible_dinner"
+  | "bedroom_phantom_photo"
+  | "garden_living_drawings";
+
+export type MissionStatus = "idle" | "briefing" | "active" | "success" | "failed";
+
+export type MissionRole =
+  | "recipe_reader"
+  | "ingredient_collector"
+  | "detective"
+  | "artist"
+  | "guesser"
+  | "solo_all";
+
+export interface MissionIngredient {
+  id: string;
+  label: string;
+  symbol: string;
+  color: string;
+}
+
+export interface CookingStep {
+  id: string;
+  clue: string;
+  ingredientId: string;
+}
+
+export interface CookingVariant {
+  id: string;
+  title: string;
+  twistAtStep: number;
+  twistMessage: string;
+  ingredients: MissionIngredient[];
+  steps: CookingStep[];
+}
+
+export interface MemoryHotspot {
+  id: string;
+  label: string;
+  x: number; // normalized 0..100 inside photo frame
+  y: number; // normalized 0..100 inside photo frame
+  radius: number;
+  changeKind: "missing" | "color" | "moved" | "swapped";
+  hint: string;
+}
+
+export interface MemoryVariant {
+  id: string;
+  title: string;
+  observeSeconds: number;
+  hotspots: MemoryHotspot[];
+}
+
+export interface DrawingPromptItem {
+  id: string;
+  prompt: string;
+  aliases: string[];
+  hint: string;
+  propType: "cat_chef" | "elephant_umbrella" | "monkey_bike" | "dancing_uncle" | "dino_tea" | "penguin_skate";
+}
+
+export interface ShadowRoundItem {
+  id: string;
+  silhouette: "elephant_umbrella" | "cat_chef" | "monkey_bike" | "dino_tea";
+  options: string[];
+  correctAnswer: string;
+  propType: DrawingPromptItem["propType"];
+}
+
+export interface DrawingVariant {
+  id: string;
+  title: string;
+  rounds: DrawingPromptItem[];
+  shadowRounds: ShadowRoundItem[];
+}
+
+export interface MissionDefinition {
+  id: MissionId;
+  roomId: VillaRoomId;
+  title: string;
+  subtitle: string;
+  description: string;
+  instructions: string[];
+  durationSeconds: number;
+  clueRewardId: string;
+  clueRewardTitle: string;
+  clueRewardDescription: string;
+  roleLabels: Record<string, string>;
+}
+
+export interface MissionStateSnapshot {
+  missionId: MissionId;
+  roomId: VillaRoomId;
+  status: MissionStatus;
+  variantId: string;
+  mode: "default" | "alt";
+  phaseDetail: string; // e.g. "observe" | "spot" for bedroom
+  observeSecondsLeft: number;
+  timerSeconds: number;
+  progress: number;
+  maxProgress: number;
+  roles: Record<string, MissionRole>; // sessionId -> role
+  assignedPlayers: string[]; // sessionIds
+  clueReward: string;
+  funnyEventText: string;
+  foundIds: string[]; // found hotspots / completed steps / guessed rounds
+  twistTriggered: boolean;
+  twistText: string;
+  currentStepIndex: number;
+  mistakes: number;
+  contributions: Record<string, number>;
+}
+
+export interface MissionBriefingMessage {
+  missionId: MissionId;
+}
+
+export interface MissionStartMessage {
+  missionId: MissionId;
+  mode?: "default" | "alt";
+}
+
+export interface MissionActionMessage {
+  missionId: MissionId;
+  actionType:
+    | "pick_ingredient"
+    | "ready_to_spot"
+    | "spot_difference"
+    | "submit_guess"
+    | "shadow_answer"
+    | "skip_prompt";
+  value: string;
+}
+
+export interface DrawStrokePayload {
+  points: Array<{ x: number; y: number }>; // normalized 0..1
+  color: string;
+  size: number;
+  isClear?: boolean;
+  isUndo?: boolean;
+}
+
+export interface MissionDrawStrokeMessage {
+  missionId: MissionId;
+  stroke: DrawStrokePayload;
+}
+
+export interface MissionEventPayload {
+  missionId: MissionId;
+  roomId: VillaRoomId;
+  kind: "funny" | "correct" | "twist" | "clue" | "complete" | "failed";
+  text: string;
+  actorName?: string;
+}
+
+export interface GardenLivingProp {
+  id: string;
+  propType: DrawingPromptItem["propType"];
+  label: string;
+  x: number;
+  y: number;
+}
+
 export interface RoomLookupResponse {
   exists: boolean;
   roomId?: string;

@@ -4,8 +4,16 @@ import type {
   CharacterAnimationState,
   CharacterId,
   ChatMessagePayload,
+  DrawStrokePayload,
   EmoteId,
   GamePhase,
+  GardenLivingProp,
+  MissionActionMessage,
+  MissionEventPayload,
+  MissionId,
+  MissionRole,
+  MissionStateSnapshot,
+  MissionStatus,
   MoveInputMessage,
   OutfitId,
   PlayerSnapshot,
@@ -24,6 +32,10 @@ export interface LocalProfile {
   accessoryId: AccessoryId;
 }
 
+export interface ClientMissionSnapshot extends MissionStateSnapshot {
+  currentClueText: string;
+}
+
 export interface RoomStateSnapshot {
   roomId: string;
   roomCode: string;
@@ -35,7 +47,10 @@ export interface RoomStateSnapshot {
   bedroomLampOn: boolean;
   stoveBubbling: boolean;
   musicPlaying: boolean;
+  unlockedClues: string[];
+  gardenProps: GardenLivingProp[];
   players: PlayerSnapshot[];
+  missions: Record<string, ClientMissionSnapshot>;
 }
 
 export type ConnectionStatus = "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
@@ -45,6 +60,9 @@ export interface VillaNetworkListeners {
   onChatMessage?: (message: ChatMessagePayload) => void;
   onChatHistory?: (messages: ChatMessagePayload[]) => void;
   onInteractionEvent?: (event: { sessionId: string; objectId: string; feedback: string }) => void;
+  onMissionEvent?: (event: MissionEventPayload) => void;
+  onMissionSecret?: (payload: { missionId: MissionId; prompt: string; roundIndex: number }) => void;
+  onMissionDrawStroke?: (payload: { missionId: MissionId; stroke: DrawStrokePayload }) => void;
   onServerError?: (message: string) => void;
   onStatusChange?: (status: ConnectionStatus, detail?: string) => void;
   onLeave?: (code: number) => void;
@@ -215,6 +233,26 @@ export class VillaNetworkClient {
     this.room?.send("enter_door", { doorId });
   }
 
+  sendMissionOpenBriefing(missionId: MissionId): void {
+    this.room?.send("mission_open_briefing", { missionId });
+  }
+
+  sendMissionStart(missionId: MissionId, mode: "default" | "alt" = "default"): void {
+    this.room?.send("mission_start", { missionId, mode });
+  }
+
+  sendMissionAction(msg: MissionActionMessage): void {
+    this.room?.send("mission_action", msg);
+  }
+
+  sendMissionDrawStroke(missionId: MissionId, stroke: DrawStrokePayload): void {
+    this.room?.send("mission_draw_stroke", { missionId, stroke });
+  }
+
+  sendMissionDismissResults(missionId: MissionId): void {
+    this.room?.send("mission_dismiss_results", { missionId });
+  }
+
   async leaveRoom(): Promise<void> {
     if (this.room) {
       const active = this.room;
@@ -240,7 +278,12 @@ export class VillaNetworkClient {
       bedroomLampOn?: boolean;
       stoveBubbling?: boolean;
       musicPlaying?: boolean;
+      unlockedCluesJson?: string;
+      gardenPropsJson?: string;
       players?: Map<string, Record<string, unknown>> & {
+        forEach?: (cb: (val: Record<string, unknown>, key: string) => void) => void;
+      };
+      missions?: Map<string, Record<string, unknown>> & {
         forEach?: (cb: (val: Record<string, unknown>, key: string) => void) => void;
       };
     };
@@ -272,6 +315,38 @@ export class VillaNetworkClient {
       });
     }
 
+    const missions: Record<string, ClientMissionSnapshot> = {};
+    if (raw.missions && typeof raw.missions.forEach === "function") {
+      raw.missions.forEach((m, key) => {
+        missions[key] = {
+          missionId: (m.missionId as MissionId) ?? (key as MissionId),
+          roomId: (m.roomId as VillaRoomId) ?? "living_room",
+          status: (m.status as MissionStatus) ?? "idle",
+          variantId: String(m.variantId ?? ""),
+          mode: m.mode === "alt" ? "alt" : "default",
+          phaseDetail: String(m.phaseDetail ?? ""),
+          observeSecondsLeft: Number(m.observeSecondsLeft ?? 0),
+          timerSeconds: Number(m.timerSeconds ?? 0),
+          progress: Number(m.progress ?? 0),
+          maxProgress: Number(m.maxProgress ?? 0),
+          roles: safeParseJson<Record<string, MissionRole>>(String(m.rolesJson ?? "{}"), {}),
+          assignedPlayers: safeParseJson<string[]>(String(m.assignedPlayersJson ?? "[]"), []),
+          clueReward: String(m.clueReward ?? ""),
+          funnyEventText: String(m.funnyEventText ?? ""),
+          foundIds: safeParseJson<string[]>(String(m.foundIdsJson ?? "[]"), []),
+          twistTriggered: Boolean(m.twistTriggered),
+          twistText: String(m.twistText ?? ""),
+          currentStepIndex: Number(m.currentStepIndex ?? 0),
+          currentClueText: String(m.currentClueText ?? ""),
+          mistakes: Number(m.mistakes ?? 0),
+          contributions: safeParseJson<Record<string, number>>(
+            String(m.contributionsJson ?? "{}"),
+            {}
+          ),
+        };
+      });
+    }
+
     return {
       roomId: room?.roomId ?? "",
       roomCode: String(raw.roomCode ?? ""),
@@ -283,7 +358,10 @@ export class VillaNetworkClient {
       bedroomLampOn: raw.bedroomLampOn !== false,
       stoveBubbling: raw.stoveBubbling !== false,
       musicPlaying: Boolean(raw.musicPlaying),
+      unlockedClues: safeParseJson<string[]>(String(raw.unlockedCluesJson ?? "[]"), []),
+      gardenProps: safeParseJson<GardenLivingProp[]>(String(raw.gardenPropsJson ?? "[]"), []),
       players,
+      missions,
     };
   }
 
@@ -320,6 +398,21 @@ export class VillaNetworkClient {
     room.onMessage("room_transition", () => {
       // Triggered via authoritative state patch on PlayerState.currentRoom
     });
+    room.onMessage("mission_event", (evt: MissionEventPayload) => {
+      this.listeners.onMissionEvent?.(evt);
+    });
+    room.onMessage(
+      "mission_secret",
+      (payload: { missionId: MissionId; prompt: string; roundIndex: number }) => {
+        this.listeners.onMissionSecret?.(payload);
+      }
+    );
+    room.onMessage(
+      "mission_draw_stroke",
+      (payload: { missionId: MissionId; stroke: DrawStrokePayload }) => {
+        this.listeners.onMissionDrawStroke?.(payload);
+      }
+    );
     room.onMessage(
       "interaction_event",
       (event: { sessionId: string; objectId: string; feedback: string }) => {
@@ -347,5 +440,13 @@ export class VillaNetworkClient {
   private setStatus(status: ConnectionStatus, detail?: string): void {
     this.status = status;
     this.listeners.onStatusChange?.(status, detail);
+  }
+}
+
+function safeParseJson<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
   }
 }
