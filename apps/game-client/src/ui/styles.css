@@ -3,6 +3,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.ene-ico {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
 html,
 body,
 #game-root {

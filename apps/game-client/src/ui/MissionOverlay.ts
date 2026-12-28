@@ -14,6 +14,7 @@ import type {
 import type { ClientMissionSnapshot } from "../network/VillaNetworkClient";
 import { drawBedroomPhotograph } from "../minigames/BedroomPhotoArt";
 import { getShadowSilhouetteSvg } from "../minigames/ShadowArt";
+import { icon } from "./icons";
 
 export interface MissionOverlayCallbacks {
   onStartMission: (missionId: MissionId, mode: "default" | "alt") => void;
@@ -167,31 +168,31 @@ export class MissionOverlayController {
           <div class="ene-label" style="color:var(--ene-coral);">${escapeHtml(def.subtitle)}</div>
           <h2 class="ene-mission-title">${escapeHtml(def.title)}</h2>
         </div>
-        <button class="ene-btn ene-btn-cream ene-btn-sm" id="m-close">✕</button>
+        <button class="ene-btn ene-btn-cream ene-btn-sm" id="m-close" aria-label="Close">${icon("close", 15)}</button>
       </div>
       <p class="ene-mission-desc">${escapeHtml(def.description)}</p>
       <ul class="ene-mission-steps">
         ${def.instructions.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}
       </ul>
       <div class="ene-mission-meta">
-        <span class="ene-meta-pill">⏱ ${def.durationSeconds}s</span>
-        <span class="ene-meta-pill">🎁 Clue: ${escapeHtml(def.clueRewardTitle)}</span>
-        <span class="ene-meta-pill">🎭 You: ${escapeHtml(def.roleLabels[myRole] ?? myRole)}</span>
+        <span class="ene-meta-pill">${icon("clock", 13)} ${def.durationSeconds}s</span>
+        <span class="ene-meta-pill">${icon("key", 13)} ${escapeHtml(def.clueRewardTitle)}</span>
+        <span class="ene-meta-pill">${icon("profile", 13)} ${escapeHtml(def.roleLabels[myRole] ?? myRole)}</span>
       </div>
       ${roleRows ? `<div class="ene-role-list">${roleRows}</div>` : ""}
 
       ${
         isGarden
           ? `<div class="ene-mode-toggle">
-               <button class="ene-chip ${this.selectedGardenMode === "default" ? "selected" : ""}" id="m-mode-draw">🎨 Drawing Mode</button>
-               <button class="ene-chip ${this.selectedGardenMode === "alt" ? "selected" : ""}" id="m-mode-shadow">👥 No-Drawing (Shadow Match)</button>
+               <button class="ene-chip ${this.selectedGardenMode === "default" ? "selected" : ""}" id="m-mode-draw">${icon("brush", 13)} Drawing Mode</button>
+               <button class="ene-chip ${this.selectedGardenMode === "alt" ? "selected" : ""}" id="m-mode-shadow">${icon("eye", 13)} Shadow Match</button>
              </div>`
           : ""
       }
 
       <div style="display:flex; gap:10px; margin-top:14px;">
-        <button class="ene-btn ene-btn-primary" id="m-start" style="flex:1;">🚀 Start Mission</button>
-        <button class="ene-btn ene-btn-cream" id="m-cancel">Maybe Later</button>
+        <button class="ene-btn ene-btn-primary" id="m-start" style="flex:1;">${icon("play", 15)} Start Mission</button>
+        <button class="ene-btn ene-btn-cream" id="m-cancel">Later</button>
       </div>
     `;
 
@@ -230,12 +231,14 @@ export class MissionOverlayController {
 
     card.innerHTML = `
       <div style="text-align:center;">
-        <div style="font-size:2.6rem; margin-bottom:4px;">${ok ? "🎉" : "😅"}</div>
-        <h2 class="ene-mission-title">${ok ? "Mission Accomplished!" : "So Close!"}</h2>
-        <p class="ene-mission-desc" style="margin-top:6px;">${escapeHtml(mission.funnyEventText || (ok ? def.clueRewardDescription : "Give it another playful shot!"))}</p>
+        <div style="display:inline-flex; width:60px; height:60px; border-radius:16px; align-items:center; justify-content:center; background:${ok ? "#e7f7ef" : "#fceee8"}; color:${ok ? "var(--ene-sage-shadow)" : "var(--ene-coral-shadow)"}; margin-bottom:8px;">
+          ${icon(ok ? "trophy" : "refresh", 30)}
+        </div>
+        <h2 class="ene-mission-title">${ok ? "Scene Complete!" : "Cut! Take Two?"}</h2>
+        <p class="ene-mission-desc" style="margin-top:6px;">${escapeHtml(mission.funnyEventText || (ok ? def.clueRewardDescription : "Give it another shot, gang."))}</p>
         ${
           ok
-            ? `<div class="ene-clue-banner">🔑 Clue Unlocked: <strong>${escapeHtml(def.clueRewardTitle)}</strong><br/><span style="font-size:0.8rem;">${escapeHtml(def.clueRewardDescription)}</span></div>`
+            ? `<div class="ene-clue-banner">${icon("key", 14)} Clue Unlocked: <strong>${escapeHtml(def.clueRewardTitle)}</strong><br/><span style="font-size:0.8rem;">${escapeHtml(def.clueRewardDescription)}</span></div>`
             : ""
         }
         <div class="ene-mission-meta" style="justify-content:center; margin-top:10px;">
@@ -264,7 +267,7 @@ export class MissionOverlayController {
     card.innerHTML = `
       <div class="ene-mission-topbar">
         <div>
-          <strong>🍳 ${escapeHtml(def.title)}</strong>
+          <strong style="display:inline-flex; align-items:center; gap:6px;">${icon("chef", 16)} ${escapeHtml(def.title)}</strong>
           <span class="ene-role-tag">${escapeHtml(def.roleLabels[myRole] ?? myRole)}</span>
         </div>
         <div class="ene-mission-stats">
@@ -334,8 +337,8 @@ export class MissionOverlayController {
     card.innerHTML = `
       <div class="ene-mission-topbar">
         <div>
-          <strong>📸 ${escapeHtml(def.title)}</strong>
-          <span class="ene-role-tag">${isObserving ? "MEMORIZE" : "SPOT DIFFERENCES"}</span>
+          <strong style="display:inline-flex; align-items:center; gap:6px;">${icon("camera", 16)} ${escapeHtml(def.title)}</strong>
+          <span class="ene-role-tag">${isObserving ? "MEMORIZE" : "SPOT CHANGES"}</span>
         </div>
         <div class="ene-mission-stats">
           <span class="ene-meta-pill">Found ${mission.progress}/${mission.maxProgress}</span>
@@ -463,7 +466,7 @@ export class MissionOverlayController {
     card.innerHTML = `
       <div class="ene-mission-topbar">
         <div>
-          <strong>🎨 ${escapeHtml(def.title)}</strong>
+          <strong style="display:inline-flex; align-items:center; gap:6px;">${icon("brush", 16)} ${escapeHtml(def.title)}</strong>
           <span class="ene-role-tag">${escapeHtml(def.roleLabels[myRole] ?? myRole)}</span>
         </div>
         <div class="ene-mission-stats">
@@ -493,8 +496,8 @@ export class MissionOverlayController {
                        `<button class="ene-chip ${this.brushSize === sz ? "selected" : ""}" data-size="${sz}">${sz === 3 ? "S" : sz === 6 ? "M" : "L"}</button>`
                    )
                    .join("")}
-                 <button class="ene-chip" id="m-undo">↩ Undo</button>
-                 <button class="ene-chip" id="m-clear">Clear</button>
+                 <button class="ene-chip" id="m-undo">${icon("undo", 13)} Undo</button>
+                 <button class="ene-chip" id="m-clear">${icon("trash", 13)} Clear</button>
                </div>
              </div>`
           : ""

@@ -13,6 +13,7 @@ import type {
 } from "@ene/shared-types";
 import type { RelayClueItem } from "../network/VillaNetworkClient";
 import { generateMemoryCardDataUrl } from "./MemoryCardGenerator";
+import { icon, type IconName } from "./icons";
 
 export interface StoryOverlayCallbacks {
   onSkipIntro: () => void;
@@ -39,7 +40,9 @@ export function renderIntroOverlay(
   bd.innerHTML = `
     <div class="ene-card interactive" style="text-align:center; max-width:540px;">
       <div class="ene-label" style="color:var(--ene-coral);">Episode 1 · The Seventh Guest</div>
-      <div style="font-size:3.6rem; margin:10px 0;">${slide.icon}</div>
+      <div style="display:inline-flex; align-items:center; justify-content:center; width:72px; height:72px; border-radius:20px; background:var(--ene-linen); border:2px solid var(--ene-border); color:var(--ene-oak-dark); margin:12px 0;">
+        ${icon(slide.icon as IconName, 36)}
+      </div>
       <h2 class="ene-card-title" style="margin-bottom:10px;">${escapeHtml(slide.title)}</h2>
       <p style="font-size:1.02rem; line-height:1.58; color:var(--ene-walnut-soft); margin:0 0 18px;">
         ${escapeHtml(slide.text)}
@@ -79,14 +82,14 @@ export function renderStoryJournalModal(
           <div class="ene-label" style="color:var(--ene-coral);">Episode 1 Story Journal</div>
           <h2 class="ene-card-title">The Seventh Guest (${count}/3 Clues)</h2>
         </div>
-        <button class="ene-btn ene-btn-cream ene-btn-sm" id="j-close">✕</button>
+        <button class="ene-btn ene-btn-cream ene-btn-sm" id="j-close" aria-label="Close">${icon("close", 16)}</button>
       </div>
 
       <div class="ene-info" style="text-align:center;">
         ${
           count >= 3
-            ? "✨ All 3 clues discovered! Reunite in the <strong>Mystery Room</strong> to open the treasure chest!"
-            : `You have discovered <strong>${count} of 3</strong> clues. ${3 - count} more remain hidden in the villa.`
+            ? `All 3 clues unlocked — meet the gang in the <strong>Mystery Room</strong>.`
+            : `Discovered <strong>${count} of 3</strong> clues. ${3 - count} left to track down.`
         }
       </div>
 
@@ -96,17 +99,17 @@ export function renderStoryJournalModal(
           return `
             <div style="border:2px solid ${found ? "var(--ene-sage)" : "var(--ene-border)"}; background:${found ? "#f0faf5" : "#faf3e6"}; border-radius:16px; padding:10px 14px;">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong>${found ? "🔑 " + escapeHtml(clue.title) : "🔒 Locked Clue"}</strong>
+                <strong style="display:inline-flex; align-items:center; gap:6px;">${icon(found ? "key" : "lock", 15)} ${found ? escapeHtml(clue.title) : "Locked Clue"}</strong>
                 <span style="font-size:0.74rem; font-weight:800; color:${found ? "var(--ene-sage-shadow)" : "var(--ene-walnut-soft)"};">
                   ${found ? "DISCOVERED" : "HIDDEN"}
                 </span>
               </div>
               <p style="margin:4px 0 0; font-size:0.84rem; color:var(--ene-walnut-soft);">
-                ${found ? escapeHtml(clue.summary) : "Complete the matching room challenge to unlock this clue."}
+                ${found ? escapeHtml(clue.summary) : "Finish the matching room challenge to unlock this clue."}
               </p>
               ${
                 found
-                  ? `<p style="margin:6px 0 0; font-size:0.8rem; font-weight:700; color:var(--ene-teal-dark);">💡 ${escapeHtml(clue.crossTeamHint)}</p>`
+                  ? `<p style="margin:6px 0 0; font-size:0.8rem; font-weight:700; color:var(--ene-teal-dark);">${escapeHtml(clue.crossTeamHint)}</p>`
                   : ""
               }
             </div>`;
@@ -114,10 +117,10 @@ export function renderStoryJournalModal(
       </div>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="ene-btn ene-btn-cream ene-btn-sm" id="j-replay">🎬 Replay Intro</button>
+        <button class="ene-btn ene-btn-cream ene-btn-sm" id="j-replay">${icon("film", 15)} Replay Intro</button>
         ${
           cb.onTriggerSurpriseTest
-            ? `<button class="ene-btn ene-btn-cream ene-btn-sm" id="j-surprise">⚡ Test Surprise Event</button>`
+            ? `<button class="ene-btn ene-btn-cream ene-btn-sm" id="j-surprise">${icon("bolt", 15)} Trigger Event</button>`
             : ""
         }
         <button class="ene-btn ene-btn-primary ene-btn-sm" id="j-ok" style="margin-left:auto;">Done</button>
@@ -156,14 +159,16 @@ export function renderFinaleOverlay(
   if (finale.stage === "chest_reveal") {
     bd.innerHTML = `
       <div class="ene-card interactive" style="text-align:center; max-width:540px;">
-        <div style="font-size:3.8rem; margin-bottom:6px;">📦</div>
+        <div style="display:inline-flex; align-items:center; justify-content:center; width:72px; height:72px; border-radius:20px; background:var(--ene-linen); border:2px solid var(--ene-border); color:var(--ene-oak-dark); margin:4px 0 12px;">
+          ${icon("key", 34)}
+        </div>
         <div class="ene-label" style="color:var(--ene-coral);">Grand Finale · Mystery Room</div>
-        <h2 class="ene-card-title" style="margin-bottom:10px;">The Treasure Chest is Empty...</h2>
-        <p style="font-size:1.04rem; font-style:italic; line-height:1.58; color:var(--ene-walnut); margin:0 0 18px;">
+        <h2 class="ene-card-title" style="margin-bottom:10px;">The Treasure Chest is Empty</h2>
+        <p style="font-size:1.02rem; font-style:italic; line-height:1.58; color:var(--ene-walnut); margin:0 0 18px;">
           "${escapeHtml(FINALE_EMPTY_CHEST_MESSAGE)}"
         </p>
         <button class="ene-btn ene-btn-primary" id="f-start-keys" style="width:100%;">
-          🔑 Begin: The Six Keys of Time
+          ${icon("key", 16)} Begin: The Six Keys of Time
         </button>
       </div>
     `;
@@ -190,7 +195,7 @@ export function renderFinaleOverlay(
             <div class="ene-label" style="color:var(--ene-coral);">Grand Finale</div>
             <h2 class="ene-card-title">The Six Keys of Time (${activatedCount}/6)</h2>
           </div>
-          <span class="ene-meta-pill ene-timer" style="font-size:1rem;">⏱ ${mins}:${secs}</span>
+          <span class="ene-meta-pill ene-timer" style="font-size:1rem; display:inline-flex; align-items:center; gap:5px;">${icon("clock", 15)} ${mins}:${secs}</span>
         </div>
 
         <div class="ene-info" style="margin-bottom:10px; font-size:0.86rem;">
@@ -198,7 +203,7 @@ export function renderFinaleOverlay(
         </div>
 
         <div class="ene-recipe-card" style="text-align:left;">
-          <div class="ene-label">🔒 Your Secret Relay Instructions</div>
+          <div class="ene-label" style="display:inline-flex; align-items:center; gap:5px;">${icon("lock", 13)} Your Relay Note</div>
           <div class="ene-role-list" style="margin-top:6px;">
             ${relayHtml || `<span>Share clues with your team via Chat!</span>`}
           </div>
@@ -257,12 +262,12 @@ export function renderFinaleOverlay(
         <p class="ene-subtitle" style="margin-bottom:14px;">Votes cast: ${totalVotes}/${connected}</p>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <button class="ene-choice-card ${myVote === "take_treasure" ? "selected" : ""}" id="vote-treasure">
-            <span style="font-size:2.3rem;">💎</span>
+            ${icon("camera", 32)}
             <strong>${escapeHtml(EPISODE_ENDINGS.take_treasure.label)}</strong>
             <small>${escapeHtml(EPISODE_ENDINGS.take_treasure.buttonHint)}</small>
           </button>
           <button class="ene-choice-card ${myVote === "open_tomorrow" ? "selected" : ""}" id="vote-tomorrow">
-            <span style="font-size:2.3rem;">🚪</span>
+            ${icon("door", 32)}
             <strong>${escapeHtml(EPISODE_ENDINGS.open_tomorrow.label)}</strong>
             <small>${escapeHtml(EPISODE_ENDINGS.open_tomorrow.buttonHint)}</small>
           </button>
@@ -294,24 +299,24 @@ export function renderFinaleOverlay(
   bd.innerHTML = `
     <div class="ene-card ene-card-wide interactive" style="max-width:780px; text-align:center;">
       <div class="ene-label" style="color:var(--ene-coral);">Episode 1 Complete</div>
-      <h2 class="ene-card-title">${ending.icon} ${escapeHtml(ending.headline)}</h2>
+      <h2 class="ene-card-title" style="display:inline-flex; align-items:center; gap:8px;">${icon(ending.icon as IconName, 24)} ${escapeHtml(ending.headline)}</h2>
       <p style="font-size:0.95rem; line-height:1.5; margin:6px 0 8px;">${escapeHtml(ending.story)}</p>
       <div class="ene-info" style="font-style:italic;">${escapeHtml(ending.reveal)}</div>
 
-      <img src="${cardDataUrl}" alt="ENE Group Memory Card" style="width:100%; border-radius:18px; border:3px solid #f6c15b; box-shadow:var(--ene-shadow-md); margin:10px 0;" />
+      <img src="${cardDataUrl}" alt="ENE Group Memory Card" style="width:100%; border-radius:14px; border:2px solid var(--ene-border); box-shadow:var(--ene-shadow-md); margin:10px 0;" />
 
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:8px;">
-        <a class="ene-btn ene-btn-sage" href="${cardDataUrl}" download="ENE-The-Seventh-Guest-Memory.png">📥 Download Memory Card</a>
+        <a class="ene-btn ene-btn-sage" href="${cardDataUrl}" download="ENE-The-Seventh-Guest-Memory.png">${icon("download", 16)} Save Film Card</a>
         ${
           cb.onOpenFeedback
-            ? `<button class="ene-btn ene-btn-cream" id="f-feedback">💬 Share Feedback</button>`
+            ? `<button class="ene-btn ene-btn-cream" id="f-feedback">${icon("chat", 16)} Feedback</button>`
             : ""
         }
         ${
           isOwner
-            ? `<button class="ene-btn ene-btn-primary" id="f-play-again">🔄 Play Again</button>
-               <button class="ene-btn ene-btn-cream" id="f-lobby">Return to Lobby</button>`
-            : `<button class="ene-btn ene-btn-cream" id="f-lobby">Back to Welcome</button>`
+            ? `<button class="ene-btn ene-btn-primary" id="f-play-again">${icon("refresh", 16)} Play Again</button>
+               <button class="ene-btn ene-btn-cream" id="f-lobby">Lobby</button>`
+            : `<button class="ene-btn ene-btn-cream" id="f-lobby">Welcome</button>`
         }
       </div>
     </div>

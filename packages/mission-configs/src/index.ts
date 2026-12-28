@@ -43,7 +43,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "fox",
     name: "Foxy",
-    tagline: "Curious & quick-witted",
+    tagline: "Always pitching a short film",
     primaryColor: "#E06D3B",
     secondaryColor: "#A9441E",
     bellyColor: "#FFF2DF",
@@ -52,7 +52,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "panda",
     name: "Pando",
-    tagline: "Calm snack strategist",
+    tagline: "First to ask 'biryani eppudu?'",
     primaryColor: "#F7F4EE",
     secondaryColor: "#2F3542",
     bellyColor: "#FFFFFF",
@@ -61,7 +61,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "rabbit",
     name: "Pip",
-    tagline: "Always spots the clue",
+    tagline: "Remembers every inside joke",
     primaryColor: "#F2D7DC",
     secondaryColor: "#C68F9E",
     bellyColor: "#FFF9FA",
@@ -70,7 +70,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "cat",
     name: "Milo",
-    tagline: "Mischief coordinator",
+    tagline: "Says 'I'm 5 mins away' from bed",
     primaryColor: "#7E8FA6",
     secondaryColor: "#4A596E",
     bellyColor: "#ECF1F6",
@@ -79,7 +79,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "bear",
     name: "Barnaby",
-    tagline: "Gives the best hugs",
+    tagline: "The unofficial trip planner",
     primaryColor: "#9B6A45",
     secondaryColor: "#684126",
     bellyColor: "#E7C9A9",
@@ -88,7 +88,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "monkey",
     name: "Kiki",
-    tagline: "First to dance on tables",
+    tagline: "Director of bad ideas",
     primaryColor: "#B3743F",
     secondaryColor: "#6E431E",
     bellyColor: "#F3D3AE",
@@ -97,7 +97,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "dog",
     name: "Biscuit",
-    tagline: "Loyal hype machine",
+    tagline: "Never cancels a Goa plan",
     primaryColor: "#DFB165",
     secondaryColor: "#9B6F2C",
     bellyColor: "#FFF4DC",
@@ -106,7 +106,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "penguin",
     name: "Waddles",
-    tagline: "Cool under pressure",
+    tagline: "Carries the aux cable",
     primaryColor: "#3D4F68",
     secondaryColor: "#1F2B3D",
     bellyColor: "#F8FAFC",
@@ -123,14 +123,14 @@ export const CHARACTER_BY_ID: Record<CharacterId, CharacterDefinition> = CHARACT
 );
 
 export const QUICK_MESSAGES: QuickMessageDefinition[] = [
-  { id: "come_here", text: "Come here!", icon: "👋" },
-  { id: "wait", text: "Wait!", icon: "✋" },
-  { id: "found_something", text: "I found something!", icon: "🔎" },
-  { id: "help_me", text: "Help me!", icon: "🆘" },
-  { id: "look_behind", text: "Look behind you!", icon: "👀" },
-  { id: "lets_go", text: "Let's go!", icon: "🚀" },
-  { id: "not_correct", text: "That's not correct!", icon: "🤔" },
-  { id: "lol", text: "LOL!", icon: "😂" },
+  { id: "come_here", text: "Come here fast!", icon: "" },
+  { id: "wait", text: "Wait ra!", icon: "" },
+  { id: "found_something", text: "I found something!", icon: "" },
+  { id: "help_me", text: "Bro help me!", icon: "" },
+  { id: "look_behind", text: "Em jaruguthundi ikkada?!", icon: "" },
+  { id: "lets_go", text: "Goa plan on! Let's go!", icon: "" },
+  { id: "not_correct", text: "Trust the process!", icon: "" },
+  { id: "lol", text: "LOL dead!", icon: "" },
 ];
 
 export const QUICK_MESSAGE_BY_ID: Record<QuickMessageId, QuickMessageDefinition> =
@@ -181,13 +181,13 @@ export const ACCESSORY_LABELS = {
 export const EPISODE_ONE = {
   id: "the-seventh-guest",
   title: "The Seventh Guest",
-  tagline: "Six friends. One villa. One mysterious invitation.",
+  tagline: "Six friends. One villa. Zero cancelled plans.",
   estimatedMinutes: 35,
   openingLetter: [
-    "Welcome, my six guests.",
-    "I've been waiting for this evening.",
-    "Your seventh guest has already visited the villa and hidden something inside it.",
-    "Find out who sent the invitation before the clock runs out.",
+    "Hey gang — finally, nobody cancelled.",
+    "You made it to the villa. Seven chairs are set for six of you.",
+    "Your 'seventh guest' left three clues hidden around the house.",
+    "Find them before midnight... and yes, camera roll chey!",
   ],
   cluesRequired: 3,
 } as const;

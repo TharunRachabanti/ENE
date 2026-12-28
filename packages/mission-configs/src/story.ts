@@ -63,64 +63,64 @@ export interface SurpriseEventDefinition {
 export const SURPRISE_EVENTS: SurpriseEventDefinition[] = [
   {
     id: "power_outage",
-    title: "Power Outage!",
-    symbol: "🔦",
+    title: "Current Poindi!",
+    symbol: "",
     durationMs: 9000,
-    message: "Click! The villa lights flickered out — warm lanterns keep glowing around every friend!",
+    message: "Power cut! Keep calm — phone flashlights on, villa lanterns still glowing.",
   },
   {
     id: "mystery_phone",
-    title: "Mysterious Telephone Call",
-    symbol: "☎️",
+    title: "Incoming Call: 'Bro 5 Mins'",
+    symbol: "",
     durationMs: 6500,
-    message: "BRRRING! A cheerful voice on the red phone whispers: 'Count the chairs in the kitchen again...'",
+    message: "It's that one friend who always cancels: 'Plan cancel aa? No wait, check the kitchen chairs!'",
   },
   {
     id: "robot_visitor",
-    title: "Unexpected Robot Visitor!",
-    symbol: "🤖",
+    title: "Uninvited Chai Bot",
+    symbol: "",
     durationMs: 9500,
-    message: "Beep boop! A tiny brass butler bot rolled into the room looking for snacks!",
+    message: "A tiny brass robot rolled in looking for late-night samosas. Let him vibe.",
   },
   {
     id: "random_dance",
-    title: "Spontaneous Dance Party!",
-    symbol: "💃",
+    title: "Aux Cable Takeover!",
+    symbol: "",
     durationMs: 5000,
-    message: "The radio burst into a jazzy tune — everyone break into a happy dance!",
+    message: "Somebody dropped a banger playlist — instant living room dance break!",
   },
   {
     id: "silly_transform",
-    title: "Sparkly Hat Spell!",
-    symbol: "✨",
+    title: "Camera Filter Glitched!",
+    symbol: "",
     durationMs: 8000,
-    message: "Poof! Glitter dust made everyone bounce with giant joyful sparkles!",
+    message: "Who turned on the bouncy filter? Everyone looks like a festival mascot now.",
   },
 ];
 
 export const EPISODE_INTRO_SLIDES = [
   {
     id: "arrive",
-    icon: "🏡",
-    title: "Six Friends. One Golden-Hour Villa.",
-    text: "You followed a wax-sealed envelope to the warm hillside villa on the edge of town. The porch lanterns flicker on as your group steps inside together.",
+    icon: "camera",
+    title: "Finally, Nobody Cancelled.",
+    text: "Six friends, one weekend villa, zero excuses. The porch lights flicker on as the whole gang drops their duffel bags inside.",
   },
   {
     id: "chairs",
-    icon: "🪑",
-    title: "Seven Chairs for Six Guests",
-    text: "In the Kitchen sits a grand dining table — set carefully for six friends... plus one glowing golden seventh chair waiting at the head of the table.",
+    icon: "chair",
+    title: "Seven Chairs for Six Friends",
+    text: "In the Kitchen sits the dinner table — carefully set for six... plus one golden extra chair at the head. Who's the seventh guest?",
   },
   {
     id: "letter",
-    icon: "💌",
-    title: "The Mysterious Invitation",
-    text: `"Welcome, my six guests. I've been waiting for this evening. Your seventh guest has already visited the villa and hidden something inside it. Find all three clues before midnight."`,
+    icon: "mail",
+    title: "The Envelope on the Table",
+    text: `"Welcome, gang. Before the biryani cools down, find the three clues hidden in the Kitchen, Bedroom, and Garden. Camera roll chey — night just started."`,
   },
 ] as const;
 
 export const FINALE_EMPTY_CHEST_MESSAGE =
-  "You have found every clue. But the treasure doesn't exist yet. You are the ones who must create it.";
+  "You found every clue. Honestly? There's no treasure inside yet — you six are the whole story.";
 
 export const EPISODE_ENDINGS: Record<
   EndingChoice,
@@ -136,25 +136,25 @@ export const EPISODE_ENDINGS: Record<
 > = {
   take_treasure: {
     id: "take_treasure",
-    label: "Take the Treasure",
-    buttonHint: "Claim the glowing box of shared memories",
-    icon: "💎",
-    headline: "A Chest Full of Laughs",
+    label: "Open the Box",
+    buttonHint: "Keep tonight's chaotic film roll forever",
+    icon: "camera",
+    headline: "One Box Full of Madness",
     story:
-      "Inside the unlocked chest aren't gold coins — there's a warm photograph of the six of you laughing right now, framed with glitter ink and burnt soup stains.",
+      "Inside aren't gold coins — it's a warm polaroid strip of the six of you laughing right now, slightly blurry, smelling vaguely of burnt biryani.",
     reveal:
-      "A note slips out: 'We sent this invitation from the future so you'd never forget tonight. There was never a seventh guest — the seventh chair is saved for your next adventure!'",
+      "A note slips out: 'We mailed this from our future selves so you'd stop cancelling plans. There was never a seventh guest — that extra chair is for the next trip!'",
   },
   open_tomorrow: {
     id: "open_tomorrow",
     label: "Open Tomorrow's Door",
-    buttonHint: "Save the magic for your next evening together",
-    icon: "🚪",
-    headline: "Tomorrow's Door Opens",
+    buttonHint: "Save the best part for the next gang trip",
+    icon: "door",
+    headline: "Next Trip Confirmed",
     story:
-      "The Mystery Room wall parts to reveal a bright starlight balcony overlooking a brand-new horizon — and a folded postcard addressed to your next hangout night.",
+      "The Mystery Room wall opens onto a breezy starlight balcony — and a folded postcard already dated for your next weekend getaway.",
     reveal:
-      "The postcard reads: 'You chose each other over the prize. We sent this invitation from your own future selves. The seventh chair is always waiting for your next adventure!'",
+      "The postcard reads: 'You picked the gang over the prize. This whole evening was sent by your own future selves. Goa plan? Officially back on!'",
   },
 };
 
@@ -164,44 +164,44 @@ export const ACHIEVEMENT_DEFS: Record<
 > = {
   master_chef: {
     id: "master_chef",
-    title: "Master Chef",
-    symbol: "👨‍🍳",
-    description: "Conquered The Impossible Dinner without blowing up the kitchen.",
+    title: "Biryani Boss",
+    symbol: "",
+    description: "Survived The Impossible Dinner without setting off the smoke alarm.",
   },
   detective: {
     id: "detective",
-    title: "Detective",
-    symbol: "🕵️",
-    description: "Spotted the impossible shifts in the Bedroom photograph.",
+    title: "Sharp Eye",
+    symbol: "",
+    description: "Caught every sneaky change in the Bedroom photo.",
   },
   artist: {
     id: "artist",
-    title: "Artist",
-    symbol: "🎨",
-    description: "Brought wild imagination to life in the Garden.",
+    title: "Short Film Director",
+    symbol: "",
+    description: "Turned wild doodles into living Garden legends.",
   },
   team_hero: {
     id: "team_hero",
-    title: "Team Hero",
-    symbol: "🦸",
-    description: "Stepped up during The Six Keys of Time finale!",
+    title: "Clutch Player",
+    symbol: "",
+    description: "Came through big during The Six Keys of Time finale.",
   },
   laughing_legend: {
     id: "laughing_legend",
-    title: "Laughing Legend",
-    symbol: "😂",
-    description: "Kept the whole villa smiling with emotes and good vibes.",
+    title: "Vibe Manager",
+    symbol: "",
+    description: "Kept the whole room laughing all night long.",
   },
   explorer: {
     id: "explorer",
-    title: "Explorer",
-    symbol: "🧭",
-    description: "Wandered across the villa discovering hidden rooms.",
+    title: "Villa Roamer",
+    symbol: "",
+    description: "Checked every single room before anyone else.",
   },
   best_communicator: {
     id: "best_communicator",
-    title: "Best Communicator",
-    symbol: "💬",
-    description: "Shared helpful clues and kept the crew connected.",
+    title: "Group Chat Admin",
+    symbol: "",
+    description: "Actually replied fast and kept the crew synced.",
   },
 };

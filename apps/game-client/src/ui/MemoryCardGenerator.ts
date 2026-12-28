@@ -29,56 +29,51 @@ export function generateMemoryCardDataUrl(data: MemoryCardData): string {
 
   const endingInfo = EPISODE_ENDINGS[data.ending] ?? EPISODE_ENDINGS.open_tomorrow;
 
-  // Warm golden-twilight illustrated frame
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#3D315B");
-  bg.addColorStop(0.5, "#6E4B6C");
-  bg.addColorStop(1, "#C97D5B");
-  ctx.fillStyle = bg;
+  // Warm espresso outer frame like a real film-roll contact sheet
+  ctx.fillStyle = "#2E2018";
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle decorative stars
-  ctx.fillStyle = "rgba(255, 240, 190, 0.55)";
-  for (let i = 0; i < 24; i++) {
-    const sx = ((i * 137) % (W - 60)) + 30;
-    const sy = ((i * 59) % 140) + 18;
+  // Film sprocket perforations along left & right edges
+  ctx.fillStyle = "rgba(255, 244, 224, 0.2)";
+  for (let sy = 26; sy < H - 20; sy += 46) {
     ctx.beginPath();
-    ctx.arc(sx, sy, (i % 3) + 1.4, 0, Math.PI * 2);
+    ctx.roundRect(12, sy, 16, 24, 4);
+    ctx.roundRect(W - 28, sy, 16, 24, 4);
     ctx.fill();
   }
 
   // Cream polaroid-style inner keepsake card
   ctx.fillStyle = "#FFF8EC";
-  ctx.strokeStyle = "#F6C15B";
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = "#D8C2A2";
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(38, 34, W - 76, H - 68, 28);
+  ctx.roundRect(42, 26, W - 84, H - 52, 18);
   ctx.fill();
   ctx.stroke();
 
   // Header band
-  ctx.fillStyle = "#3A261A";
-  ctx.font = "bold 40px Fredoka, Trebuchet MS, sans-serif";
+  ctx.fillStyle = "#2E2018";
+  ctx.font = "700 36px Fredoka, Trebuchet MS, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("ENE · The Seventh Guest", W / 2, 92);
+  ctx.fillText("ENE  /  The Seventh Guest", W / 2, 82);
 
-  ctx.fillStyle = "#8E562C";
-  ctx.font = "bold 18px Nunito, Segoe UI, sans-serif";
+  ctx.fillStyle = "#7D4E2A";
+  ctx.font = "700 15px Nunito, Segoe UI, sans-serif";
   ctx.fillText(
-    `${endingInfo.icon} Ending: ${endingInfo.headline}  •  ${data.dateText}${data.roomCode ? `  •  Villa ${data.roomCode}` : ""}`,
+    `${endingInfo.headline.toUpperCase()}  •  ${data.dateText}${data.roomCode ? `  •  VILLA ${data.roomCode}` : ""}`,
     W / 2,
-    124
+    112
   );
 
   // Group Portrait Stage
-  const stageGrad = ctx.createLinearGradient(0, 148, 0, 346);
-  stageGrad.addColorStop(0, "#F5E2C0");
-  stageGrad.addColorStop(1, "#E8C391");
+  const stageGrad = ctx.createLinearGradient(0, 134, 0, 342);
+  stageGrad.addColorStop(0, "#F6E8CC");
+  stageGrad.addColorStop(1, "#E7C99E");
   ctx.fillStyle = stageGrad;
   ctx.strokeStyle = "#B88454";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(74, 148, W - 148, 198, 20);
+  ctx.roundRect(74, 134, W - 148, 206, 14);
   ctx.fill();
   ctx.stroke();
 
@@ -140,12 +135,12 @@ export function generateMemoryCardDataUrl(data: MemoryCardData): string {
     ctx.fillStyle = "#3A261A";
     ctx.font = "bold 13px Nunito, Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`${a.symbol} ${a.title} — ${a.winnerName}`, ax, ay + 4);
+    ctx.fillText(`${a.title} — ${a.winnerName}`, ax, ay + 4);
   });
 
   ctx.fillStyle = "#8E562C";
   ctx.font = "bold 12px Nunito, Segoe UI, sans-serif";
-  ctx.fillText("Reserved: The Seventh Chair for your next ENE adventure.", W / 2, H - 46);
+  ctx.fillText("ROLL 01  •  Next trip? Nobody cancels.", W / 2, H - 42);
 
   return canvas.toDataURL("image/png");
 }

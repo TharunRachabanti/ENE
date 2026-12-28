@@ -287,20 +287,20 @@ export const DRAWING_VARIANTS: DrawingVariant[] = [
 
 export const FUNNY_MISTAKE_LINES = {
   kitchen: [
-    "POOF! Purple glitter smoke fills the kitchen — someone sneezed!",
-    "WHOA! That pot just burped a tiny rainbow bubble!",
-    "Oops! Even the wooden spoon looks disappointed.",
-    "Wrong ingredient! The soup briefly sang opera and settled down.",
+    "Arey! Wrong item — purple smoke just filled the kitchen!",
+    "The biryani pot gave us major side-eye. Try again ra!",
+    "Oops! Even the wooden spoon is judging that pick.",
+    "Haha nope — smells like hostel Maggi gone rogue!",
   ],
   bedroom: [
-    "Click! That spot didn't change — the furniture giggles softly.",
-    "Nope! Wait... did that pillow just blink?",
-    "Close guess! Check the edges of the photograph again.",
+    "Nope, that spot didn't budge. Check the corners again!",
+    "Wait... did that pillow move or are we just sleepy?",
+    "Close one! Compare it against the first photo.",
   ],
   garden: [
-    "A bush rustles playfully — not quite that!",
-    "Haha, nice guess! Squint sideways at the masterpiece!",
-    "The fountain splashes a gentle hint: try another guess!",
+    "Not quite that! Squint sideways like an art critic.",
+    "Haha nice guess — trust the process, try another!",
+    "Close! Ask the director for one tiny extra line.",
   ],
 } as const;
 

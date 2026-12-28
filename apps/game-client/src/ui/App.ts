@@ -56,6 +56,7 @@ import {
 import { ACHIEVEMENT_DEFS } from "@ene/mission-configs";
 import type { PlayerHistoryResponse } from "@ene/shared-types";
 import { trackEvent } from "../utilities/telemetry";
+import { icon } from "./icons";
 
 type ScreenName = "welcome" | "room_setup" | "character_select" | "lobby" | "living_room";
 type RoomSetupMode = "create" | "join";
@@ -237,7 +238,7 @@ export class EneUIApp {
         }
       },
       onSurpriseEvent: (evt) => {
-        this.showToast(`${evt.symbol} ${evt.title} — ${evt.message}`);
+        this.showToast(`${evt.title} — ${evt.message}`);
         if (evt.id === "mystery_phone") audioManager.playPhoneRing();
         else if (evt.id === "power_outage") audioManager.playSwitch();
         else audioManager.playChime();
@@ -853,18 +854,18 @@ export class EneUIApp {
     el.innerHTML = `
       <div class="ene-welcome-topbar">
         <div class="ene-badge-pill">
-          <span class="ene-badge-full">🏡 Episode 1 · The Seventh Guest</span>
-          <span class="ene-badge-short">🏡 Ep 1</span>
+          <span class="ene-badge-full">${icon("film", 14)} Ep 01 · The Seventh Guest</span>
+          <span class="ene-badge-short">${icon("film", 13)} Ep 1</span>
         </div>
         <div class="ene-welcome-topbar-actions">
           <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-profile" aria-label="Profile">
-            <span>👤</span><span class="ene-btn-label"> Profile</span>
+            ${icon("profile", 16)}<span class="ene-btn-label"> Profile</span>
           </button>
           <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-sound" aria-label="Toggle music">
-            <span>${audioManager.isMusicEnabled() ? "🔊" : "🔇"}</span><span class="ene-btn-label"> ${audioManager.isMusicEnabled() ? "Music On" : "Muted"}</span>
+            ${icon(audioManager.isMusicEnabled() ? "musicOn" : "musicOff", 16)}<span class="ene-btn-label"> ${audioManager.isMusicEnabled() ? "Music On" : "Muted"}</span>
           </button>
           <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-settings" aria-label="Settings">
-            <span>⚙️</span><span class="ene-btn-label"> Settings</span>
+            ${icon("settings", 16)}<span class="ene-btn-label"> Settings</span>
           </button>
         </div>
       </div>
@@ -872,18 +873,18 @@ export class EneUIApp {
       <div class="ene-welcome-hero">
         <div class="ene-logo-crest">
           <h1 class="ene-logo-wordmark">ENE</h1>
-          <p class="ene-logo-tagline">Six friends. One cozy villa. One unforgettable evening.</p>
+          <p class="ene-logo-tagline">Six friends. One villa. Zero cancelled plans.</p>
         </div>
       </div>
 
       <div class="ene-welcome-actions">
         <div class="ene-welcome-primary-row">
-          <button class="ene-btn ene-btn-primary interactive" id="btn-create">✨ Play Together</button>
-          <button class="ene-btn ene-btn-sage interactive" id="btn-join">🔑 Join Friends</button>
+          <button class="ene-btn ene-btn-primary interactive" id="btn-create">${icon("play", 16)} Play Together</button>
+          <button class="ene-btn ene-btn-sage interactive" id="btn-join">${icon("join", 16)} Join Room</button>
         </div>
         <div class="ene-welcome-secondary-row">
-          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-solo">🚶 Solo Explore</button>
-          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-howto">❓ How to Play</button>
+          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-solo">${icon("solo", 15)} Solo Explore</button>
+          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-howto">${icon("info", 15)} How to Play</button>
         </div>
       </div>
     `;
@@ -982,7 +983,7 @@ export class EneUIApp {
           isCreate
             ? `
           <button class="ene-btn ene-btn-primary" id="btn-submit" style="width:100%;" ${this.isBusy ? "disabled" : ""}>
-            ${this.isBusy ? "Creating Villa..." : "🏡 Create Private Room"}
+            ${this.isBusy ? "Setting up the villa..." : `${icon("door", 16)} Create Private Room`}
           </button>
           <p class="ene-subtitle" style="text-align:center; font-size:0.82rem; margin-top:10px;">
             Server: <code>${escapeHtml(this.network.getServerUrl())}</code>
@@ -994,7 +995,7 @@ export class EneUIApp {
             <input class="ene-input ene-input-code" id="input-code" maxlength="${ENE_CONSTANTS.ROOM_CODE_LENGTH}" placeholder="ABC234" value="${escapeAttr(this.joinCodeInput)}" />
           </div>
           <button class="ene-btn ene-btn-sage" id="btn-submit" style="width:100%;" ${this.isBusy ? "disabled" : ""}>
-            ${this.isBusy ? "Connecting..." : "🚪 Join Villa"}
+            ${this.isBusy ? "Connecting..." : `${icon("join", 16)} Join Villa`}
           </button>
         `
         }
@@ -1278,9 +1279,9 @@ export class EneUIApp {
         if (!p) {
           return `
             <div class="ene-slot empty">
-              <div style="font-size:1.6rem; opacity:0.55;">🪑</div>
-              <strong style="font-size:0.86rem;">Friend Slot ${i + 1}</strong>
-              <span style="font-size:0.75rem;">Waiting to join...</span>
+              <div style="opacity:0.45; color:var(--ene-oak-dark);">${icon("chair", 26)}</div>
+              <strong style="font-size:0.86rem;">Chair ${i + 1}</strong>
+              <span style="font-size:0.75rem;">Waiting for friend...</span>
             </div>`;
         }
         const avatarKey = `${p.characterId}_${p.outfitId}_${p.accessoryId}`;
@@ -1291,7 +1292,7 @@ export class EneUIApp {
         }
         return `
           <div class="ene-slot ${p.isReady ? "ready" : ""}">
-            ${p.isOwner ? `<span class="ene-slot-crown" title="Room Owner">👑</span>` : ""}
+            ${p.isOwner ? `<span class="ene-slot-crown" title="Room Host">${icon("crown", 15)}</span>` : ""}
             <img src="${avatarUrl}" alt="${escapeAttr(p.displayName)}" width="56" height="56" />
             <strong style="font-size:0.9rem;">${escapeHtml(p.displayName)}${p.sessionId === myId ? " (You)" : ""}</strong>
             <span class="ene-slot-status ${
@@ -1311,7 +1312,7 @@ export class EneUIApp {
             <p class="ene-subtitle">Share the code below so your friends can join from any device.</p>
           </div>
           <div style="display:flex; gap:8px;">
-            <button class="ene-btn ene-btn-cream ene-btn-sm" id="btn-change-char">🎨 Avatar</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm" id="btn-change-char">${icon("brush", 14)} Avatar</button>
             <button class="ene-btn ene-btn-cream ene-btn-sm" id="btn-leave">Leave</button>
           </div>
         </div>
@@ -1322,10 +1323,10 @@ export class EneUIApp {
             <div class="ene-room-code-value">${escapeHtml(snap?.roomCode ?? "------")}</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="ene-btn ene-btn-cream ene-btn-sm" id="btn-copy-link">📋 Copy Invite Link</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm" id="btn-copy-link">${icon("copy", 14)} Copy Link</button>
             ${
               typeof navigator.share === "function"
-                ? `<button class="ene-btn ene-btn-sage ene-btn-sm" id="btn-native-share">📤 Share</button>`
+                ? `<button class="ene-btn ene-btn-sage ene-btn-sm" id="btn-native-share">${icon("share", 14)} Share</button>`
                 : ""
             }
           </div>
@@ -1337,7 +1338,7 @@ export class EneUIApp {
 
         <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; align-items:center;">
           <button class="ene-btn ${me?.isReady ? "ene-btn-cream" : "ene-btn-sage"}" id="btn-ready">
-            ${me?.isReady ? "Not Ready" : "✓ I'm Ready!"}
+            ${me?.isReady ? "Not Ready" : `${icon("check", 16)} Ready`}
           </button>
 
           ${
@@ -1346,14 +1347,14 @@ export class EneUIApp {
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
               <button class="ene-btn ene-btn-primary" id="btn-start-full" ${canStartFull ? "" : "disabled"}
                 title="Requires 4–6 ready players">
-                🎬 Start Full Adventure (${readyCount}/${Math.max(4, connectedCount)})
+                ${icon("film", 16)} Start Episode (${readyCount}/${Math.max(4, connectedCount)})
               </button>
               <button class="ene-btn ene-btn-cream" id="btn-start-proto"
                 title="Enter the Living Room right now to test multiplayer movement & chat">
-                🚀 Enter Living Room Now
+                ${icon("door", 16)} Enter Now
               </button>
             </div>`
-              : `<span class="ene-subtitle">Waiting for room host to open the villa doors...</span>`
+              : `<span class="ene-subtitle">Waiting for the host to roll camera...</span>`
           }
         </div>
       </div>
@@ -1424,29 +1425,29 @@ export class EneUIApp {
             <span class="ene-dot" id="hud-conn-dot"></span>
             <span>${isOnline ? `Villa ${escapeHtml(this.roomSnapshot?.roomCode ?? "")}` : "Solo Preview (Offline)"}</span>
           </div>
-          <div class="ene-hud-pill" id="hud-player-count">👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${escapeHtml(roomName)}</div>
+          <div class="ene-hud-pill" id="hud-player-count">${icon("users", 14)} ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${escapeHtml(roomName)}</div>
           <button class="ene-btn ene-btn-primary ene-btn-sm interactive" id="hud-mission-btn" style="display:none; min-height:32px; padding:4px 12px;"></button>
-          <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-clues-pill" style="min-height:32px; padding:4px 12px;">📖 Story (0/3)</button>
+          <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-clues-pill" style="min-height:32px; padding:4px 12px;">${icon("journal", 14)} Story (0/3)</button>
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
           <div class="ene-hud-pill-group">
-            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-map-toggle" title="Toggle Villa Map">🗺️ Map</button>
-            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-fullscreen" title="Fullscreen">⛶</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-map-toggle" title="Toggle Villa Map">${icon("map", 14)} Map</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-fullscreen" title="Fullscreen" aria-label="Fullscreen">${icon("fullscreen", 14)}</button>
             ${
               isOnline
-                ? `<button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-players" title="Players, Mute & Report">🛡️</button>`
+                ? `<button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-players" title="Players, Mute & Report" aria-label="Players and Safety">${icon("shield", 14)}</button>`
                 : ""
             }
-            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-settings" title="Settings">⚙️</button>
-            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-leave">Exit</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-settings" title="Settings" aria-label="Settings">${icon("settings", 14)}</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-leave" aria-label="Exit">${icon("exit", 14)} Exit</button>
           </div>
           <div class="ene-minimap" id="hud-minimap" aria-label="Villa mini-map" style="display:${this.minimapExpanded ? "grid" : "none"};"></div>
         </div>
       </div>
 
       <div class="ene-rotate-banner ${this.rotateBannerDismissed ? "dismissed" : ""}" id="hud-rotate-banner">
-        <span>📱 Rotate to landscape for the best Villa view</span>
-        <button id="hud-rotate-dismiss" aria-label="Dismiss rotate hint">✕</button>
+        ${icon("rotate", 14)}<span>Rotate to landscape for the best view</span>
+        <button id="hud-rotate-dismiss" aria-label="Dismiss rotate hint">${icon("close", 12)}</button>
       </div>
 
       <div id="hud-mission-overlay"></div>
@@ -1464,9 +1465,9 @@ export class EneUIApp {
         <div class="ene-action-bar interactive">
           <div id="hud-tray-slot"></div>
           <div class="ene-action-buttons">
-            <button class="ene-btn ene-use-btn ene-btn-sm" id="hud-btn-use" style="display:none;">✋ Use</button>
-            <button class="ene-btn ene-btn-cream ene-btn-sm" id="hud-btn-quick">💬 Quick</button>
-            <button class="ene-btn ene-btn-sage ene-btn-sm" id="hud-btn-emotes">😄 Emotes</button>
+            <button class="ene-btn ene-use-btn ene-btn-sm" id="hud-btn-use" style="display:none;">${icon("interact", 15)} Use</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm" id="hud-btn-quick">${icon("quickChat", 15)} Quick</button>
+            <button class="ene-btn ene-btn-sage ene-btn-sm" id="hud-btn-emotes">${icon("emotes", 15)} Emotes</button>
           </div>
         </div>
       </div>
@@ -1579,7 +1580,7 @@ export class EneUIApp {
     if (this.chatCollapsed) {
       const btn = document.createElement("button");
       btn.className = "ene-btn ene-btn-cream ene-btn-sm ene-chat-pill-collapsed";
-      btn.innerHTML = `💬 Chat${this.hasUnreadChat ? `<span class="ene-unread-dot"></span>` : ""}`;
+      btn.innerHTML = `${icon("chat", 15)} Chat${this.hasUnreadChat ? `<span class="ene-unread-dot"></span>` : ""}`;
       btn.addEventListener("click", () => {
         this.chatCollapsed = false;
         this.hasUnreadChat = false;
@@ -1594,13 +1595,13 @@ export class EneUIApp {
     panel.className = "ene-chat-panel";
     panel.innerHTML = `
       <div class="ene-chat-header">
-        <span class="ene-chat-title">💬 Villa Chat</span>
+        <span class="ene-chat-title" style="display:inline-flex; align-items:center; gap:5px;">${icon("chat", 13)} Villa Chat</span>
         <button class="ene-chat-toggle-btn" id="hud-chat-collapse" title="Collapse chat">−</button>
       </div>
       <div class="ene-chat-log" id="hud-chat-log"></div>
       <form class="ene-chat-form" id="hud-chat-form">
-        <input class="ene-chat-input" id="hud-chat-input" maxlength="${ENE_CONSTANTS.CHAT_MAX_LENGTH}" placeholder="${isOnline ? "Say hi to friends..." : "Try chat preview..."}" autocomplete="off" />
-        <button class="ene-btn ene-btn-primary ene-btn-sm" type="submit" style="min-height:32px; padding:4px 12px;">Send</button>
+        <input class="ene-chat-input" id="hud-chat-input" maxlength="${ENE_CONSTANTS.CHAT_MAX_LENGTH}" placeholder="${isOnline ? "Drop a message..." : "Try chat preview..."}" autocomplete="off" />
+        <button class="ene-btn ene-btn-primary ene-btn-sm" type="submit" style="min-height:32px; padding:4px 10px;" aria-label="Send">${icon("send", 14)}</button>
       </form>
     `;
 
@@ -1706,9 +1707,9 @@ export class EneUIApp {
       for (const q of QUICK_MESSAGES) {
         const btn = document.createElement("button");
         btn.className = "ene-tray-btn";
-        btn.textContent = `${q.icon} ${q.text}`;
+        btn.textContent = q.icon ? `${q.icon} ${q.text}` : q.text;
         btn.addEventListener("click", () => {
-          this.sendQuick(q.id, `${q.icon} ${q.text}`);
+          this.sendQuick(q.id, q.text);
           this.hudTray = "none";
           this.updateTrayDOM();
         });
@@ -1767,7 +1768,7 @@ export class EneUIApp {
       this.playMode === "online"
         ? (this.roomSnapshot?.players.filter((p) => p.isConnected).length ?? 1)
         : 1;
-    el.textContent = `👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${ROOM_LAYOUTS[this.currentRoomId].name}`;
+    el.innerHTML = `${icon("users", 14)} ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${escapeHtml(ROOM_LAYOUTS[this.currentRoomId].name)}`;
     this.updateMissionBadgeDOM();
   }
 
@@ -1783,10 +1784,10 @@ export class EneUIApp {
             : this.soloMission?.missionId === mid
               ? this.soloMission
               : null;
-        btn.textContent =
+        btn.innerHTML =
           active && active.status === "active"
-            ? `🎮 ${MISSION_DEFINITIONS[mid].title} (${active.timerSeconds}s)`
-            : `🎯 Play: ${MISSION_DEFINITIONS[mid].title}`;
+            ? `${icon("clock", 13)} ${escapeHtml(MISSION_DEFINITIONS[mid].title)} (${active.timerSeconds}s)`
+            : `${icon("play", 13)} ${escapeHtml(MISSION_DEFINITIONS[mid].title)}`;
       } else {
         btn.style.display = "none";
       }
@@ -1798,7 +1799,8 @@ export class EneUIApp {
         this.playMode === "online"
           ? (this.roomSnapshot?.unlockedClues.length ?? 0)
           : this.soloClues.size;
-      cluesEl.textContent = n >= 3 ? `✨ Story (3/3 — Finale!)` : `📖 Story (${n}/3)`;
+      cluesEl.innerHTML =
+        n >= 3 ? `${icon("key", 14)} Finale Ready (3/3)` : `${icon("journal", 14)} Story (${n}/3)`;
     }
   }
 
@@ -1960,13 +1962,19 @@ export class EneUIApp {
     const useBtn = this.uiRoot.querySelector("#hud-btn-use") as HTMLElement | null;
     if (this.nearbyTarget) {
       const promptLabel = this.formatPromptForDevice(this.nearbyTarget.promptText);
+      const ico = icon(this.nearbyTarget.kind === "door" ? "door" : "interact", 15);
       if (btn) {
-        btn.style.display = "block";
-        btn.textContent = `${this.nearbyTarget.kind === "door" ? "🚪" : "✨"} ${this.nearbyTarget.label} — ${promptLabel}`;
+        btn.style.display = "inline-flex";
+        btn.style.alignItems = "center";
+        btn.style.gap = "7px";
+        btn.innerHTML = `${ico} ${escapeHtml(this.nearbyTarget.label)} — ${escapeHtml(promptLabel)}`;
       }
       if (useBtn) {
         useBtn.style.display = "inline-flex";
-        useBtn.textContent = this.nearbyTarget.kind === "door" ? "🚪 Enter" : "✋ Use";
+        useBtn.innerHTML =
+          this.nearbyTarget.kind === "door"
+            ? `${icon("door", 15)} Enter`
+            : `${icon("interact", 15)} Use`;
       }
     } else {
       if (btn) btn.style.display = "none";
@@ -2024,7 +2032,7 @@ export class EneUIApp {
       <div class="ene-card interactive">
         <div class="ene-card-header">
           <h2 class="ene-card-title">How to Play ENE</h2>
-          <button class="ene-btn ene-btn-cream ene-btn-sm" id="modal-close">✕</button>
+          <button class="ene-btn ene-btn-cream ene-btn-sm" id="modal-close" aria-label="Close">${icon("close", 15)}</button>
         </div>
         <p style="line-height:1.55; margin:0 0 12px;">
           Welcome to <strong>ENE</strong> — a cozy multiplayer villa adventure made for six friends!
@@ -2058,7 +2066,7 @@ export class EneUIApp {
       <div class="ene-card interactive">
         <div class="ene-card-header">
           <h2 class="ene-card-title">Settings</h2>
-          <button class="ene-btn ene-btn-cream ene-btn-sm" id="modal-close">✕</button>
+          <button class="ene-btn ene-btn-cream ene-btn-sm" id="modal-close" aria-label="Close">${icon("close", 15)}</button>
         </div>
         <div class="ene-field">
           <label class="ene-label">Audio</label>
@@ -2152,7 +2160,7 @@ export class EneUIApp {
               <span class="ene-meta-pill">${escapeHtml(modeLabel)}</span>
             </div>
           </div>
-          <button class="ene-btn ene-btn-cream ene-btn-sm" id="prof-close">✕</button>
+          <button class="ene-btn ene-btn-cream ene-btn-sm" id="prof-close" aria-label="Close">${icon("close", 15)}</button>
         </div>
 
         <div class="ene-field">
@@ -2232,7 +2240,7 @@ export class EneUIApp {
             <h2 class="ene-card-title">How Was Tonight's Session?</h2>
             <p class="ene-subtitle">Anonymous product feedback — private chat messages are never recorded.</p>
           </div>
-          <button class="ene-btn ene-btn-cream ene-btn-sm" id="fb-close">✕</button>
+          <button class="ene-btn ene-btn-cream ene-btn-sm" id="fb-close" aria-label="Close">${icon("close", 15)}</button>
         </div>
         ${this.feedbackMessage ? `<div class="ene-info">${escapeHtml(this.feedbackMessage)}</div>` : ""}
         <form id="fb-form">
@@ -2305,10 +2313,10 @@ export class EneUIApp {
       <div class="ene-card interactive" style="max-width:520px;">
         <div class="ene-card-header">
           <div>
-            <h2 class="ene-card-title">🛡️ Players & Safety</h2>
+            <h2 class="ene-card-title" style="display:inline-flex; align-items:center; gap:8px;">${icon("shield", 22)} Players & Safety</h2>
             <p class="ene-subtitle">Mute/block hides messages locally immediately. Reports go safely to moderators.</p>
           </div>
-          <button class="ene-btn ene-btn-cream ene-btn-sm" id="pl-close">✕</button>
+          <button class="ene-btn ene-btn-cream ene-btn-sm" id="pl-close" aria-label="Close">${icon("close", 15)}</button>
         </div>
 
         ${this.reportStatusMessage ? `<div class="ene-info">${escapeHtml(this.reportStatusMessage)}</div>` : ""}
