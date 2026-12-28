@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-28
 
-## Current Milestone: Phase 5 — Persistence & Auth (Completed)
+## Current Milestone: Phase 6 — Mobile, PWA & Deployment Readiness (Completed)
 
 ### Completed Features
 
@@ -68,9 +68,16 @@ Last updated: 2026-12-28
 - [x] **Profile & History modal** on Welcome screen + **6-question Post-Session Feedback form** on Final Results (zero private chat recording).
 - [x] 24/24 unit tests passing + live fallback smoke test verified (`persistenceMode: "local"`, 1 completed session + 7 achievements persisted & fetched via HTTP, feedback accepted).
 
+#### Phase 6: Mobile, PWA & Deployment Readiness
+- [x] **PWA Manifest & Icons**: Added `manifest.webmanifest`, generated 5 crisp original ENE app icons (`192`, `512`, `maskable-512`, `apple-touch-icon`, `favicon-32`) in `apps/game-client/public/icons/`, and updated `index.html` with mobile viewport/safe-area & Apple meta tags.
+- [x] **Lightweight Service Worker (`sw.js`)**: Caches static shell assets in production builds while explicitly bypassing `/api/*`, `/colyseus`, `/matchmake`, `/health`, and cross-origin/WebSocket requests.
+- [x] **Mobile UX & Audio Unlock**: Safe-area inset padding across modals/HUD/joystick, `overscroll-behavior: none` & `touch-action: manipulation`, dismissible **Rotate to Landscape** banner on narrow portrait screens during gameplay, and global first-gesture Web Audio unlock in `main.ts` (iOS Safari & Android Chrome safe).
+- [x] **Capacitor 9 Mobile Packaging**: Verified & installed `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, `@capacitor/ios` (`^9.2.1`), configured `capacitor.config.ts` (`com.ene.villa`), initialized Android project (`apps/game-client/android/`), and verified synced PWA assets. iOS Xcode steps documented in `docs/deployment/MOBILE_BUILDS.md` (`pod install` skipped on Windows).
+- [x] **Deployment Configs (Not Deployed)**: Cloudflare Pages `_redirects` & `_headers`, production multi-stage server `Dockerfile` + `.dockerignore`, and `docs/deployment/DEPLOYMENT.md`.
+- [x] 24/24 unit tests passing + full monorepo production build + Capacitor Android asset sync verified.
+
 ### Pending / Remaining Phases
-- **Phase 6 — Mobile & Browser Packaging:** PWA manifest, Capacitor Android/iOS setup, Cloudflare Pages + Colyseus Cloud deployment configs.
-- **Phase 7 — QA & Beta Release:** 6-device stress test, low-end device profiling, security audit, Sentry & PostHog integration.
+- **Phase 7 — QA & Beta Release:** 6-device stress test, low-end device profiling, security audit, Sentry & PostHog integration, and beta release checklist.
 
 ### Known Issues & Notes
 - `image-generator` returned `HTTP 503 No capacity available` during initial setup; Phase 1 ships with clean, original procedural Canvas2D/Phaser illustrations and a documented PNG drop-in pipeline in `apps/game-client/public/assets/README.md`.

@@ -130,6 +130,7 @@ export class EneUIApp {
   private hudTray: "none" | "emotes" | "quick" = "none";
   private chatCollapsed = false;
   private hasUnreadChat = false;
+  private rotateBannerDismissed = false;
   private nearbyTarget: RoomPromptTarget | null = null;
   private currentRoomId: VillaRoomId = "living_room";
   private toastText = "";
@@ -1388,6 +1389,11 @@ export class EneUIApp {
         </div>
       </div>
 
+      <div class="ene-rotate-banner ${this.rotateBannerDismissed ? "dismissed" : ""}" id="hud-rotate-banner">
+        <span>📱 Rotate to landscape for the best Villa view</span>
+        <button id="hud-rotate-dismiss" aria-label="Dismiss rotate hint">✕</button>
+      </div>
+
       <div id="hud-mission-overlay"></div>
       <div id="hud-story-overlay"></div>
 
@@ -1425,6 +1431,10 @@ export class EneUIApp {
     hud.querySelector("#hud-clues-pill")?.addEventListener("click", () => {
       this.openModal = "journal";
       this.render();
+    });
+    hud.querySelector("#hud-rotate-dismiss")?.addEventListener("click", () => {
+      this.rotateBannerDismissed = true;
+      hud.querySelector("#hud-rotate-banner")?.classList.add("dismissed");
     });
 
     hud.querySelector("#hud-btn-emotes")?.addEventListener("click", () => {

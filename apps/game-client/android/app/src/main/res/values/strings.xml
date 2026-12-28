@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ENE</string>
+    <string name="title_activity_main">ENE</string>
+    <string name="package_name">com.ene.villa</string>
+    <string name="custom_url_scheme">com.ene.villa</string>
+</resources>

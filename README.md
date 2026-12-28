@@ -79,3 +79,5 @@ ENE runs completely fine locally using safe in-memory server persistence + `loca
 - [DEVELOPMENT_STATUS.md](./DEVELOPMENT_STATUS.md) — Current milestone, completed features, and next steps
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — Technical decisions, locked stack & multiplayer protocol
 - [TESTING.md](./TESTING.md) — How to test single-player, multi-tab, and 6-device multiplayer
+- [docs/deployment/DEPLOYMENT.md](./docs/deployment/DEPLOYMENT.md) — Cloudflare Pages & Docker/Colyseus Cloud deployment guide
+- [docs/deployment/MOBILE_BUILDS.md](./docs/deployment/MOBILE_BUILDS.md) — Capacitor Android & iOS build steps

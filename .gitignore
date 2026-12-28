@@ -36,3 +36,6 @@ test-results/
 apps/mobile/android/app/build/
 apps/mobile/android/.gradle/
 apps/mobile/ios/App/Pods/
+apps/game-client/android/app/build/
+apps/game-client/android/.gradle/
+apps/game-client/ios/App/Pods/

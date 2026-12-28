@@ -74,3 +74,8 @@ Both `VillaRoom` (server-authoritative physics, door validation & interactions) 
   - Server `PersistenceService` uses `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (never exposed to clients) when present, and falls back to an in-memory store with clear startup logging when absent.
   - Client `AuthProfileService` uses `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` for Supabase Anonymous Auth & optional email account linking, falling back seamlessly to `localStorage`.
 - **Non-Blocking Writes**: `VillaRoom` invokes persistence asynchronously (`void ...`) so database latency never impacts real-time gameplay ticks.
+
+## Phase 6: PWA, Mobile (Capacitor) & Deployment Readiness
+- **PWA Shell**: `manifest.webmanifest` + `sw.js` cache static assets while explicitly excluding WebSocket, `/matchmake`, `/api/*`, and cross-origin traffic.
+- **Capacitor 9 Wrapper**: `apps/game-client/capacitor.config.ts` (`com.ene.villa`) wraps the built `dist/` bundle directly for Android (`apps/game-client/android/`) and iOS (documented macOS/Xcode build flow).
+- **Production Targets**: Cloudflare Pages (`_redirects`, `_headers`) for the client and a multi-stage Node 24 Docker image (`apps/multiplayer-server/Dockerfile`) for the Colyseus server behind TLS `wss://`.
