@@ -95,6 +95,14 @@ Last updated: 2026-12-28
 - [x] Custom SVG Voice HUD pill (`Join Voice`, `Mic On/Muted` with `M` desktop shortcut, `Room / Intercom` toggle) and live animated speaking rings around speaking avatars in `VillaRoomScene`.
 - [x] 29/29 unit tests passing (5 new spatial audio tests).
 
+#### Post-V1 Enhancement: Die-Cut ENE Reaction Sticker System & Road-Trip Villa Props
+- [x] 12 synced Tenglish buddy-trip reaction stickers (`STICKER_DEFINITIONS` + `isValidStickerId()` in `packages/shared-types`): *Em chestunnam ra...?*, *Evaru nuvvu?*, *Cool ra...*, *Ayyoo...*, *Navvu osthundi ra...*, *Chill ra...*, *Serious ga cheptunna...*, *Hello... cheppandi...*, *Life lo ilanti moments kavali...*, *Hyderabad feel* (Charminar sunset skyline), *Good vibes!*, and *Malli Kaluddam...*.
+- [x] Rate-limited `send_sticker` handler (`SlidingWindowRateLimiter(5, 3500)`) in `VillaRoom.ts` validating IDs and broadcasting `player_sticker` to all room members (with Safety Mute/Block filtering locally).
+- [x] Canvas2D die-cut sticker renderer (`apps/game-client/src/ui/StickerArt.ts`) with thick white sticker outline, drop shadow, and automatic lazy drop-in PNG probe (`/assets/stickers/<stickerId>.png`) documented in `apps/game-client/public/assets/stickers/README.md`.
+- [x] In-world floating stickers popping above character heads (`VillaRoomScene.showSticker`) with spring-bounce scale, slight tilt, and 3.2s fade-out + compact die-cut sticker bubbles inside the Villa Chat feed + tabbed **Stickers & Emotes** 3-column mobile-friendly drawer (custom SVG icons, zero raw emojis).
+- [x] ENE Hyderabad-to-Goa villa props: framed vintage sky-blue convertible sunset poster & film clapperboard (`LivingRoomArt.ts`), Charminar sunset silhouette print (`BedroomArt.ts`), and overhead warm string-light party festoons (`GardenArt.ts`).
+- [x] 32/32 unit tests passing (3 new sticker validation & rate-limit tests) + full 5-workspace build.
+
 ### Next Recommended Action
 1. Review [docs/deployment/BETA_RELEASE_CHECKLIST.md](./docs/deployment/BETA_RELEASE_CHECKLIST.md) and provision production hosting (Cloudflare Pages + Colyseus Cloud / Docker VPS + optional Supabase) when ready.
 2. Run your first live 6-friend beta session and track the primary metric: whether the group voluntarily books another ENE night within 7 days!

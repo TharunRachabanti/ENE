@@ -207,7 +207,58 @@ export function createGardenCanvas(): HTMLCanvasElement {
     ctx.stroke();
   }
 
+  // Overhead warm string-light party festoons draping across the courtyard
+  drawStringLights(ctx, 130, 196, 600, 212, 9);
+  drawStringLights(ctx, 680, 212, 1150, 196, 9);
+  drawStringLights(ctx, 140, 290, 1080, 324, 14);
+
   return canvas;
+}
+
+function drawStringLights(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  bulbs: number
+): void {
+  const mx = (x1 + x2) / 2;
+  const sagY = Math.max(y1, y2) + 46;
+
+  // Delicate dark cable
+  ctx.save();
+  ctx.strokeStyle = "rgba(46, 32, 24, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo(mx, sagY, x2, y2);
+  ctx.stroke();
+
+  // Warm glowing Edison bulbs spaced along quadratic bezier
+  for (let i = 1; i <= bulbs; i++) {
+    const t = i / (bulbs + 1);
+    const inv = 1 - t;
+    const bx = inv * inv * x1 + 2 * inv * t * mx + t * t * x2;
+    const by = inv * inv * y1 + 2 * inv * t * sagY + t * t * y2 + 3;
+
+    const halo = ctx.createRadialGradient(bx, by, 1, bx, by, 17);
+    halo.addColorStop(0, "rgba(255, 224, 128, 0.65)");
+    halo.addColorStop(1, "rgba(255, 192, 82, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(bx, by, 17, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = i % 2 === 0 ? "#FFF4C4" : "#FFD57A";
+    ctx.strokeStyle = "rgba(58, 38, 26, 0.5)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(bx, by, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawHedge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {

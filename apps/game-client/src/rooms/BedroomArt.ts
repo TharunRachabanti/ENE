@@ -51,7 +51,7 @@ export function createBedroomCanvas(): HTMLCanvasElement {
     ctx.fill();
   }
 
-  // Warm starry twilight window right of bed
+  // Starry twilight window right of bed
   ctx.fillStyle = "#483E6B";
   ctx.strokeStyle = "#6E4326";
   ctx.lineWidth = 6;
@@ -67,6 +67,9 @@ export function createBedroomCanvas(): HTMLCanvasElement {
   ctx.beginPath();
   ctx.arc(826, 89, 10, 0, Math.PI * 2);
   ctx.fill();
+
+  // Hyderabad Charminar sunset framed print (right of window)
+  drawCharminarSunsetFrame(ctx, 938, 62, 92, 74);
 
   // Warm walnut wood plank floor
   const floorX = 86;
@@ -230,4 +233,59 @@ export function createBedroomCanvas(): HTMLCanvasElement {
   ctx.stroke();
 
   return canvas;
+}
+
+function drawCharminarSunsetFrame(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  ctx.fillStyle = "#5D3922";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeRect(x, y, w, h);
+
+  // Golden Hyderabad sunset gradient
+  const sky = ctx.createLinearGradient(0, y + 5, 0, y + h - 5);
+  sky.addColorStop(0, "#CC5B38");
+  sky.addColorStop(0.55, "#F4AD54");
+  sky.addColorStop(1, "#FFE4A3");
+  ctx.fillStyle = sky;
+  ctx.fillRect(x + 5, y + 5, w - 10, h - 10);
+
+  // Low sun halo
+  ctx.fillStyle = "#FFF5D6";
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + h * 0.62, 18, Math.PI, 0);
+  ctx.fill();
+
+  // Charminar silhouette
+  const cx = x + w / 2;
+  const baseY = y + h - 7;
+  ctx.fillStyle = "#4A271D";
+  // Ground line
+  ctx.fillRect(x + 5, baseY - 2, w - 10, 4);
+  // Central block & arch cutout
+  ctx.fillRect(cx - 16, baseY - 24, 32, 22);
+  ctx.fillStyle = "#F4AD54";
+  ctx.beginPath();
+  ctx.arc(cx, baseY - 12, 6, Math.PI, 0);
+  ctx.lineTo(cx + 6, baseY - 2);
+  ctx.lineTo(cx - 6, baseY - 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Four slender minarets (front two prominent, rear two framed slightly inner)
+  ctx.fillStyle = "#4A271D";
+  for (const mx of [cx - 21, cx - 12, cx + 10, cx + 18]) {
+    const outer = mx === cx - 21 || mx === cx + 18;
+    const mh = outer ? 42 : 36;
+    ctx.fillRect(mx, baseY - mh, 4, mh);
+    ctx.beginPath();
+    ctx.arc(mx + 2, baseY - mh - 1, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }

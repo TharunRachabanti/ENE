@@ -18,6 +18,8 @@ import {
 } from "@ene/mission-configs";
 import {
   ENE_CONSTANTS,
+  STICKER_BY_ID,
+  STICKER_DEFINITIONS,
   type AccessoryId,
   type CharacterAnimationState,
   type CharacterId,
@@ -29,6 +31,7 @@ import {
   type MissionId,
   type OutfitId,
   type QuickMessageId,
+  type StickerId,
   type VillaRoomId,
 } from "@ene/shared-types";
 import { isValidRoomCode, normalizeRoomCode, sanitizeDisplayName } from "@ene/utilities";
@@ -58,6 +61,7 @@ import { ACHIEVEMENT_DEFS } from "@ene/mission-configs";
 import type { PlayerHistoryResponse } from "@ene/shared-types";
 import { trackEvent } from "../utilities/telemetry";
 import { icon } from "./icons";
+import { getStickerDataUrl } from "./StickerArt";
 
 type ScreenName = "welcome" | "room_setup" | "character_select" | "lobby" | "living_room";
 type RoomSetupMode = "create" | "join";
@@ -118,7 +122,7 @@ export class EneUIApp {
   private linkStatusMessage = "";
   private feedbackMessage = "";
   private roomSnapshot: RoomStateSnapshot | null = null;
-  private chatMessages: ChatMessagePayload[] = [];
+  private chatMessages: Array<ChatMessagePayload & { stickerId?: StickerId }> = [];
   private connectionStatus: ConnectionStatus = "disconnected";
   private statusDetail = "";
   private errorMessage = "";
@@ -135,6 +139,7 @@ export class EneUIApp {
   private introSlideIndex = 0;
   private relayClues: RelayClueItem[] = [];
   private hudTray: "none" | "emotes" | "quick" = "none";
+  private reactionDrawerTab: "stickers" | "emotes" = "stickers";
   private chatCollapsed = typeof window !== "undefined" && window.innerHeight <= 520;
   private minimapExpanded =
     typeof window !== "undefined" && window.innerWidth >= 900 && window.innerHeight >= 560;
@@ -240,6 +245,33 @@ export class EneUIApp {
       onChatHistory: (msgs) => {
         this.chatMessages = msgs.slice(-60);
         if (this.screen === "living_room") this.updateChatLogDOM();
+      },
+      onPlayerSticker: (payload) => {
+        if (this.mutedSessionIds.has(payload.sessionId)) return;
+        const def = STICKER_BY_ID[payload.stickerId];
+        if (!def) return;
+        if (payload.sessionId !== this.network.getSessionId()) {
+          audioManager.playEmote();
+        }
+        this.getVillaScene()?.showSticker(payload.sessionId, payload.stickerId);
+        const sender = this.roomSnapshot?.players.find((p) => p.sessionId === payload.sessionId);
+        this.chatMessages.push({
+          id: payload.id,
+          sessionId: payload.sessionId,
+          senderName: payload.playerName,
+          characterId: sender?.characterId ?? "fox",
+          text: def.caption,
+          kind: "chat",
+          timestamp: payload.timestamp,
+          stickerId: payload.stickerId,
+        });
+        if (this.chatMessages.length > 60) this.chatMessages.shift();
+        if (this.chatCollapsed && this.screen === "living_room") {
+          this.hasUnreadChat = true;
+          this.updateChatContainerDOM();
+        } else if (this.screen === "living_room") {
+          this.updateChatLogDOM();
+        }
       },
       onInteractionEvent: (evt) => {
         this.showToast(evt.feedback);
@@ -1500,7 +1532,7 @@ export class EneUIApp {
           <div class="ene-action-buttons">
             <button class="ene-btn ene-use-btn ene-btn-sm" id="hud-btn-use" style="display:none;">${icon("interact", 15)} Use</button>
             <button class="ene-btn ene-btn-cream ene-btn-sm" id="hud-btn-quick">${icon("quickChat", 15)} Quick</button>
-            <button class="ene-btn ene-btn-sage ene-btn-sm" id="hud-btn-emotes">${icon("emotes", 15)} Emotes</button>
+            <button class="ene-btn ene-btn-sage ene-btn-sm" id="hud-btn-emotes">${icon("emotes", 15)} Stickers</button>
           </div>
         </div>
       </div>
@@ -1724,17 +1756,65 @@ export class EneUIApp {
 
     const tray = document.createElement("div");
     if (this.hudTray === "emotes") {
-      tray.className = "ene-popup-tray";
-      for (const e of EMOTES) {
-        const btn = document.createElement("button");
-        btn.className = "ene-tray-btn";
-        btn.textContent = `${e.symbol} ${e.label}`;
-        btn.addEventListener("click", () => {
-          this.sendEmote(e.id);
-          this.hudTray = "none";
-          this.updateTrayDOM();
-        });
-        tray.appendChild(btn);
+      tray.className = "ene-popup-tray ene-sticker-drawer";
+
+      const tabs = document.createElement("div");
+      tabs.className = "ene-drawer-tabs";
+
+      const stickersTab = document.createElement("button");
+      stickersTab.className = `ene-drawer-tab ${this.reactionDrawerTab === "stickers" ? "active" : ""}`;
+      stickersTab.innerHTML = `${icon("film", 13)} Stickers`;
+      stickersTab.addEventListener("click", () => {
+        this.reactionDrawerTab = "stickers";
+        this.updateTrayDOM();
+      });
+
+      const emotesTab = document.createElement("button");
+      emotesTab.className = `ene-drawer-tab ${this.reactionDrawerTab === "emotes" ? "active" : ""}`;
+      emotesTab.innerHTML = `${icon("emotes", 13)} Emotes`;
+      emotesTab.addEventListener("click", () => {
+        this.reactionDrawerTab = "emotes";
+        this.updateTrayDOM();
+      });
+
+      tabs.appendChild(stickersTab);
+      tabs.appendChild(emotesTab);
+      tray.appendChild(tabs);
+
+      if (this.reactionDrawerTab === "stickers") {
+        const grid = document.createElement("div");
+        grid.className = "ene-sticker-grid";
+        for (const s of STICKER_DEFINITIONS) {
+          const btn = document.createElement("button");
+          btn.className = "ene-sticker-item";
+          btn.title = s.caption;
+          const img = document.createElement("img");
+          img.src = getStickerDataUrl(s.id);
+          img.alt = s.caption;
+          btn.appendChild(img);
+          btn.addEventListener("click", () => {
+            this.sendSticker(s.id);
+            this.hudTray = "none";
+            this.updateTrayDOM();
+          });
+          grid.appendChild(btn);
+        }
+        tray.appendChild(grid);
+      } else {
+        const grid = document.createElement("div");
+        grid.className = "ene-emotes-grid";
+        for (const e of EMOTES) {
+          const btn = document.createElement("button");
+          btn.className = "ene-tray-btn";
+          btn.textContent = e.label;
+          btn.addEventListener("click", () => {
+            this.sendEmote(e.id);
+            this.hudTray = "none";
+            this.updateTrayDOM();
+          });
+          grid.appendChild(btn);
+        }
+        tray.appendChild(grid);
       }
     } else {
       tray.className = "ene-popup-tray ene-quick-tray";
@@ -1762,6 +1842,28 @@ export class EneUIApp {
     }
   }
 
+  private sendSticker(stickerId: StickerId): void {
+    audioManager.playEmote();
+    if (this.playMode === "online") {
+      this.network.sendSticker(stickerId);
+    } else {
+      const def = STICKER_BY_ID[stickerId];
+      if (!def) return;
+      this.getVillaScene()?.showSticker("solo_local", stickerId);
+      this.chatMessages.push({
+        id: `${Date.now()}`,
+        sessionId: "solo_local",
+        senderName: this.profile.displayName,
+        characterId: this.profile.characterId,
+        text: def.caption,
+        kind: "chat",
+        timestamp: Date.now(),
+        stickerId,
+      });
+      this.updateChatLogDOM();
+    }
+  }
+
   private sendQuick(quickId: QuickMessageId, fallbackText: string): void {
     audioManager.playPop();
     if (this.playMode === "online") {
@@ -1786,11 +1888,16 @@ export class EneUIApp {
     log.innerHTML = this.chatMessages
       .filter((m) => m.kind === "system" || !this.mutedSessionIds.has(m.sessionId))
       .slice(-24)
-      .map((m) =>
-        m.kind === "system"
-          ? `<div class="ene-chat-msg system">${escapeHtml(m.text)}</div>`
-          : `<div class="ene-chat-msg"><strong>${escapeHtml(m.senderName)}:</strong> ${escapeHtml(m.text)}</div>`
-      )
+      .map((m) => {
+        if (m.kind === "system") {
+          return `<div class="ene-chat-msg system">${escapeHtml(m.text)}</div>`;
+        }
+        if (m.stickerId) {
+          const url = getStickerDataUrl(m.stickerId);
+          return `<div class="ene-chat-msg ene-chat-sticker-row"><strong>${escapeHtml(m.senderName)}:</strong> <img class="ene-chat-sticker" src="${url}" alt="${escapeAttr(m.text)}" title="${escapeAttr(m.text)}" /></div>`;
+        }
+        return `<div class="ene-chat-msg"><strong>${escapeHtml(m.senderName)}:</strong> ${escapeHtml(m.text)}</div>`;
+      })
       .join("");
     log.scrollTop = log.scrollHeight;
   }

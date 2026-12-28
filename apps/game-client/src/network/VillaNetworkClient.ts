@@ -23,6 +23,8 @@ import type {
   QuickMessageId,
   RoomLookupResponse,
   SelectProfileMessage,
+  StickerBroadcastPayload,
+  StickerId,
   SurpriseEventSnapshot,
   VillaRoomId,
 } from "@ene/shared-types";
@@ -76,6 +78,7 @@ export interface VillaNetworkListeners {
   onMissionSecret?: (payload: { missionId: MissionId; prompt: string; roundIndex: number }) => void;
   onMissionDrawStroke?: (payload: { missionId: MissionId; stroke: DrawStrokePayload }) => void;
   onSurpriseEvent?: (event: SurpriseEventSnapshot) => void;
+  onPlayerSticker?: (payload: StickerBroadcastPayload) => void;
   onFinaleClues?: (clues: RelayClueItem[]) => void;
   onVoicePeerJoined?: (sessionId: string) => void;
   onVoicePeerLeft?: (sessionId: string) => void;
@@ -244,6 +247,10 @@ export class VillaNetworkClient {
 
   sendEmote(emoteId: EmoteId): void {
     this.room?.send("emote", { emoteId });
+  }
+
+  sendSticker(stickerId: StickerId): void {
+    this.room?.send("send_sticker", { stickerId });
   }
 
   sendInteract(objectId: string): void {
@@ -476,6 +483,9 @@ export class VillaNetworkClient {
     });
     room.onMessage("player_emote", () => {
       // Visual emote state is synced authoritatively through PlayerState.activeEmote
+    });
+    room.onMessage("player_sticker", (payload: StickerBroadcastPayload) => {
+      this.listeners.onPlayerSticker?.(payload);
     });
     room.onMessage("room_transition", () => {
       // Triggered via authoritative state patch on PlayerState.currentRoom

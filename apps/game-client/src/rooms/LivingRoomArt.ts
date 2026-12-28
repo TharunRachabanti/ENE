@@ -147,6 +147,12 @@ export function createLivingRoomCanvas(): HTMLCanvasElement {
   drawWallFrame(ctx, 316, 84, 72, 54, "#E9A949", "#549E7B");
   drawWallFrame(ctx, 408, 92, 54, 42, "#DF6442", "#F6D59B");
 
+  // ENE Hyderabad-to-Goa vintage road-trip poster (upper wall right of windows)
+  drawRoadTripPoster(ctx, 796, 68, 86, 72);
+
+  // Indie short-film clapperboard prop on lower coffee table corner
+  drawClapperboard(ctx, 574, 358);
+
   return canvas;
 }
 
@@ -689,4 +695,123 @@ function drawWallFrame(
   ctx.lineTo(x + w - 6, y + h - 6);
   ctx.closePath();
   ctx.fill();
+}
+
+function drawRoadTripPoster(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  // Warm walnut frame
+  ctx.fillStyle = "#5D3922";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeRect(x, y, w, h);
+
+  // Golden-hour sunset sky
+  const sky = ctx.createLinearGradient(0, y + 5, 0, y + h - 5);
+  sky.addColorStop(0, "#E07246");
+  sky.addColorStop(0.58, "#F6C15B");
+  sky.addColorStop(1, "#3B7A8C");
+  ctx.fillStyle = sky;
+  ctx.fillRect(x + 5, y + 5, w - 10, h - 10);
+
+  // Setting sun & coastal horizon line
+  ctx.fillStyle = "#FFF4D0";
+  ctx.beginPath();
+  ctx.arc(x + w * 0.64, y + h * 0.44, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#48373B";
+  ctx.fillRect(x + 5, y + h * 0.62, w - 10, h * 0.31);
+
+  // Vintage sky-blue convertible roadster silhouette
+  ctx.fillStyle = "#4DA6C8";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(x + 17, y + h * 0.56, 38, 12, 5);
+  ctx.fill();
+  ctx.stroke();
+  // Windshield
+  ctx.fillStyle = "#DDF2FA";
+  ctx.beginPath();
+  ctx.moveTo(x + 28, y + h * 0.56);
+  ctx.lineTo(x + 34, y + h * 0.48);
+  ctx.lineTo(x + 42, y + h * 0.48);
+  ctx.lineTo(x + 44, y + h * 0.56);
+  ctx.closePath();
+  ctx.fill();
+  // Wheels
+  ctx.fillStyle = "#2E2018";
+  ctx.beginPath();
+  ctx.arc(x + 26, y + h * 0.70, 4.5, 0, Math.PI * 2);
+  ctx.arc(x + 46, y + h * 0.70, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Palm silhouette on right edge
+  ctx.strokeStyle = "#3A261A";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(x + w - 14, y + h - 6);
+  ctx.quadraticCurveTo(x + w - 18, y + h * 0.52, x + w - 12, y + 22);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x + w - 12, y + 22, 6, Math.PI * 0.85, Math.PI * 2.15);
+  ctx.stroke();
+}
+
+function drawClapperboard(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.18);
+
+  // Subtle contact shadow
+  ctx.fillStyle = "rgba(38, 22, 12, 0.25)";
+  ctx.beginPath();
+  ctx.roundRect(-13, -6, 26, 18, 2);
+  ctx.fill();
+
+  // Slate body
+  ctx.fillStyle = "#2D2A2E";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(-14, -8, 28, 17, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // White chalk lines
+  ctx.strokeStyle = "rgba(255, 248, 236, 0.72)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-10, 0);
+  ctx.lineTo(10, 0);
+  ctx.moveTo(-10, 4);
+  ctx.lineTo(4, 4);
+  ctx.stroke();
+
+  // Hinged top clapper arm with diagonal cream stripes
+  ctx.save();
+  ctx.translate(-14, -8);
+  ctx.rotate(-0.22);
+  ctx.fillStyle = "#FFF8EC";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(0, -6, 28, 6);
+  ctx.strokeRect(0, -6, 28, 6);
+  ctx.fillStyle = "#2D2A2E";
+  for (let sx = 4; sx < 26; sx += 8) {
+    ctx.beginPath();
+    ctx.moveTo(sx, -6);
+    ctx.lineTo(sx + 4, -6);
+    ctx.lineTo(sx + 1, 0);
+    ctx.lineTo(sx - 3, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.restore();
 }

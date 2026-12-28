@@ -12,6 +12,8 @@ import {
 } from "@ene/mission-configs";
 import {
   ENE_CONSTANTS,
+  isValidStickerId,
+  STICKER_BY_ID,
   type ChatMessagePayload,
   type ChatSendMessage,
   type EmoteMessage,
@@ -29,6 +31,7 @@ import {
   type PlayerActivityStats,
   type RoomTransitionEvent,
   type SelectProfileMessage,
+  type StickerBroadcastPayload,
   type SurpriseEventSnapshot,
   type VillaRoomId,
 } from "@ene/shared-types";
@@ -117,6 +120,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
 
   private readonly chatLimiter = new SlidingWindowRateLimiter(6, 4000);
   private readonly emoteLimiter = new SlidingWindowRateLimiter(4, 2500);
+  private readonly stickerLimiter = new SlidingWindowRateLimiter(5, 3500);
   private readonly interactLimiter = new SlidingWindowRateLimiter(8, 2500);
   private readonly drawLimiter = new SlidingWindowRateLimiter(35, 1000);
   private readonly chatHistory: ChatMessagePayload[] = [];
@@ -175,6 +179,9 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     });
     this.onMessage("emote", (client, msg: EmoteMessage) => {
       this.handleEmote(client, msg);
+    });
+    this.onMessage("send_sticker", (client, msg: { stickerId?: string }) => {
+      this.handleSendSticker(client, msg);
     });
     this.onMessage("interact", (client, msg: InteractMessage) => {
       this.handleInteract(client, msg);
@@ -422,6 +429,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     this.broadcast("voice_peer_left", { sessionId });
     this.chatLimiter.clear(sessionId);
     this.emoteLimiter.clear(sessionId);
+    this.stickerLimiter.clear(sessionId);
     this.interactLimiter.clear(sessionId);
     this.drawLimiter.clear(sessionId);
 
@@ -613,6 +621,31 @@ export class VillaRoom extends Room<{ state: VillaState }> {
       if (def.id === "laugh") stat.laughCount += 1;
     }
     this.broadcast("player_emote", { sessionId: client.sessionId, emoteId: def.id });
+  }
+
+  private handleSendSticker(client: Client, msg: { stickerId?: string }): void {
+    const player = this.state.players.get(client.sessionId);
+    if (!player || !msg || !isValidStickerId(msg.stickerId)) {
+      client.send("server_error", { message: "Invalid sticker selection." });
+      return;
+    }
+    if (!this.stickerLimiter.allow(client.sessionId)) {
+      client.send("server_error", { message: "Whoa, easy on the stickers ra! Try again in a moment." });
+      return;
+    }
+
+    const def = STICKER_BY_ID[msg.stickerId];
+    const payload: StickerBroadcastPayload = {
+      id: randomUUID(),
+      sessionId: client.sessionId,
+      playerId: player.playerId,
+      playerName: player.displayName,
+      stickerId: def.id,
+      timestamp: Date.now(),
+    };
+    const stat = this.activityStats.get(client.sessionId);
+    if (stat) stat.emoteCount += 1;
+    this.broadcast("player_sticker", payload);
   }
 
   private handleEnterDoor(client: Client, msg: EnterDoorMessage): void {

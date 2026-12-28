@@ -527,6 +527,68 @@ export interface PlayerReportSubmission {
   details?: string;
 }
 
+// ------------------------------------------------------------------
+// Die-Cut ENE Reaction Sticker System
+// ------------------------------------------------------------------
+export type StickerId =
+  | "em_chestunnam"
+  | "evaru_nuvvu"
+  | "cool_ra"
+  | "ayyoo"
+  | "navvu_osthundi"
+  | "chill_ra"
+  | "serious_ga"
+  | "hello_cheppandi"
+  | "life_moments"
+  | "hyderabad_feel"
+  | "good_vibes"
+  | "malli_kaluddam";
+
+export interface StickerDefinition {
+  id: StickerId;
+  caption: string;
+  mood: string;
+  bgColor: string;
+  accentColor: string;
+  tiltDeg: number;
+}
+
+export interface StickerBroadcastPayload {
+  id: string;
+  sessionId: string;
+  playerId: string;
+  playerName: string;
+  stickerId: StickerId;
+  timestamp: number;
+}
+
+export const STICKER_DEFINITIONS: StickerDefinition[] = [
+  { id: "em_chestunnam", caption: "Em chestunnam ra...?", mood: "confused", bgColor: "#FCE5B6", accentColor: "#DF6442", tiltDeg: -3 },
+  { id: "evaru_nuvvu", caption: "Evaru nuvvu?", mood: "curious", bgColor: "#DDECF6", accentColor: "#3D6C9B", tiltDeg: 3 },
+  { id: "cool_ra", caption: "Cool ra...", mood: "swagger", bgColor: "#D8EFEA", accentColor: "#266D69", tiltDeg: -2 },
+  { id: "ayyoo", caption: "Ayyoo...", mood: "dramatic", bgColor: "#F9D6D2", accentColor: "#B33D32", tiltDeg: 4 },
+  { id: "navvu_osthundi", caption: "Navvu osthundi ra...", mood: "laughing", bgColor: "#FFF0B8", accentColor: "#C77D16", tiltDeg: -3 },
+  { id: "chill_ra", caption: "Chill ra...", mood: "relaxed", bgColor: "#DFF2DF", accentColor: "#397D54", tiltDeg: 2 },
+  { id: "serious_ga", caption: "Serious ga cheptunna...", mood: "intense", bgColor: "#E4DDF2", accentColor: "#4F3B78", tiltDeg: -2 },
+  { id: "hello_cheppandi", caption: "Hello... cheppandi...", mood: "phone", bgColor: "#FDE2CC", accentColor: "#B85928", tiltDeg: 3 },
+  { id: "life_moments", caption: "Life lo ilanti moments kavali...", mood: "wholesome", bgColor: "#FCE0E8", accentColor: "#B34B6B", tiltDeg: -2 },
+  { id: "hyderabad_feel", caption: "Hyderabad feel", mood: "sunset", bgColor: "#FFD7A8", accentColor: "#9E462D", tiltDeg: 2 },
+  { id: "good_vibes", caption: "Good vibes!", mood: "celebrate", bgColor: "#DDF6E7", accentColor: "#2B7A54", tiltDeg: -3 },
+  { id: "malli_kaluddam", caption: "Malli Kaluddam...", mood: "farewell", bgColor: "#E8E2F4", accentColor: "#504473", tiltDeg: 2 },
+];
+
+export const STICKER_BY_ID: Record<StickerId, StickerDefinition> = STICKER_DEFINITIONS.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<StickerId, StickerDefinition>
+);
+
+export function isValidStickerId(value: unknown): value is StickerId {
+  return typeof value === "string" && value in STICKER_BY_ID;
+}
+
 export interface RoomLookupResponse {
   exists: boolean;
   roomId?: string;

@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { EMOTE_BY_ID, ROOM_LAYOUTS } from "@ene/mission-configs";
 import {
   ENE_CONSTANTS,
+  STICKER_BY_ID,
   type AccessoryId,
   type CharacterAnimationState,
   type CharacterId,
@@ -11,11 +12,13 @@ import {
   type InteractableObject,
   type OutfitId,
   type PlayerSnapshot,
+  type StickerId,
   type SurpriseEventSnapshot,
   type VillaRoomId,
 } from "@ene/shared-types";
 import { distance, resolvePosition } from "@ene/utilities";
 import { drawCharacterOnCanvas } from "../characters/CharacterArt";
+import { drawStickerCanvas } from "../ui/StickerArt";
 import { createBedroomCanvas } from "../rooms/BedroomArt";
 import { createGardenCanvas } from "../rooms/GardenArt";
 import { createKitchenCanvas } from "../rooms/KitchenArt";
@@ -423,6 +426,72 @@ export class VillaRoomScene extends Phaser.Scene {
       entity.emoteUntil = this.soloLocalEmoteUntil;
       entity.anim = this.soloSeatedId ? "sit" : def.animation;
     }
+  }
+
+  showSticker(sessionId: string, stickerId: StickerId): void {
+    if (!this.isSceneReady) return;
+    const entity = this.entities.get(sessionId);
+    if (!entity || !entity.container.visible) return;
+    const def = STICKER_BY_ID[stickerId];
+    if (!def) return;
+
+    const texKey = `ene-sticker-${stickerId}`;
+    const stickerCanvas = drawStickerCanvas(stickerId, 148);
+    if (this.textures.exists(texKey)) {
+      const existing = this.textures.get(texKey) as Phaser.Textures.CanvasTexture;
+      const ectx = existing.getContext();
+      ectx.clearRect(0, 0, stickerCanvas.width, stickerCanvas.height);
+      ectx.drawImage(stickerCanvas, 0, 0);
+      existing.refresh();
+    } else {
+      this.textures.addCanvas(texKey, stickerCanvas);
+    }
+
+    // Remove previous floating sticker on this character so rapid taps feel snappy
+    const prev = entity.container.getByName("floating_sticker");
+    if (prev) prev.destroy();
+
+    const img = this.add.image(0, -108, texKey);
+    img.setName("floating_sticker");
+    img.setScale(0.15);
+    img.setAlpha(0);
+    const tiltRad = (def.tiltDeg * Math.PI) / 180;
+    img.setRotation(tiltRad - 0.14);
+    entity.container.add(img);
+
+    // Juicy spring-bounce pop-in, hold, and smooth fade-out after ~3.2s
+    this.tweens.add({
+      targets: img,
+      scale: 0.72,
+      alpha: 1,
+      y: -128,
+      rotation: tiltRad,
+      duration: 280,
+      ease: "Back.Out",
+      onComplete: () => {
+        if (!img.active) return;
+        this.tweens.add({
+          targets: img,
+          y: -138,
+          duration: 2350,
+          ease: "Sine.InOut",
+          onComplete: () => {
+            if (!img.active) return;
+            this.tweens.add({
+              targets: img,
+              alpha: 0,
+              y: -158,
+              scale: 0.56,
+              duration: 540,
+              ease: "Quad.In",
+              onComplete: () => {
+                if (img.active) img.destroy();
+              },
+            });
+          },
+        });
+      },
+    });
   }
 
   setSoloSeated(objectId: string, seatX: number, seatY: number): boolean {
