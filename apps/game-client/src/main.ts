@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { ENE_CONSTANTS } from "@ene/shared-types";
 import { WelcomeScene } from "./scenes/WelcomeScene";
-import { LivingRoomScene } from "./scenes/LivingRoomScene";
+import { VillaRoomScene } from "./scenes/VillaRoomScene";
 import { EneUIApp } from "./ui/App";
 import "./ui/tokens.css";
 import "./ui/styles.css";
@@ -22,10 +22,10 @@ const game = new Phaser.Game({
   antialias: true,
   roundPixels: false,
   scale: {
-    mode: Phaser.Scale.FIT,
+    mode: Phaser.Scale.ENVELOP,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [WelcomeScene, LivingRoomScene],
+  scene: [WelcomeScene, VillaRoomScene],
 });
 
 new EneUIApp(uiRoot, game);

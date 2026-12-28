@@ -31,13 +31,20 @@ export class WelcomeScene extends Phaser.Scene {
     const W = ENE_CONSTANTS.WORLD_WIDTH;
     const H = ENE_CONSTANTS.WORLD_HEIGHT;
 
+    // Switch Phaser canvas to full-bleed ENVELOP on Welcome screen (eliminates sidebars!)
+    this.scale.setGameSize(W, H);
+    if (this.scale.scaleMode !== Phaser.Scale.ENVELOP) {
+      this.scale.scaleMode = Phaser.Scale.ENVELOP;
+      this.scale.refresh();
+    }
+
     if (!this.textures.exists("welcome_villa_bg")) {
       const bgCanvas = createWelcomeVillaCanvas();
       this.textures.addCanvas("welcome_villa_bg", bgCanvas);
     }
     this.add.image(W / 2, H / 2, "welcome_villa_bg").setDepth(0);
 
-    // Friendly cartoon characters waving in front of the villa porch
+    // Friendly cartoon characters waving on the villa porch lawn — kept clearly above the bottom UI dock!
     const lineup: Array<{
       id: CharacterId;
       x: number;
@@ -46,10 +53,10 @@ export class WelcomeScene extends Phaser.Scene {
       anim: "wave" | "idle" | "dance";
       offset: number;
     }> = [
-      { id: "fox", x: 350, y: 632, facing: "right", anim: "wave", offset: 0.2 },
-      { id: "panda", x: 472, y: 642, facing: "right", anim: "idle", offset: 1.4 },
-      { id: "rabbit", x: 806, y: 642, facing: "left", anim: "dance", offset: 2.1 },
-      { id: "cat", x: 928, y: 632, facing: "left", anim: "wave", offset: 3.3 },
+      { id: "fox", x: 356, y: 556, facing: "right", anim: "wave", offset: 0.2 },
+      { id: "panda", x: 472, y: 564, facing: "right", anim: "idle", offset: 1.4 },
+      { id: "rabbit", x: 806, y: 564, facing: "left", anim: "dance", offset: 2.1 },
+      { id: "cat", x: 924, y: 556, facing: "left", anim: "wave", offset: 3.3 },
     ];
 
     this.guests = lineup.map((item, idx) => {
@@ -61,8 +68,21 @@ export class WelcomeScene extends Phaser.Scene {
       canvas.width = 128;
       canvas.height = 148;
       const ctx = canvas.getContext("2d")!;
+      // Draw initial frame BEFORE registering CanvasTexture for WebGL safety
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height - 16);
+      drawCharacterOnCanvas(ctx, {
+        characterId: item.id,
+        outfitId: item.id === "fox" ? "adventure_vest" : item.id === "cat" ? "cozy_sweater" : "classic",
+        accessoryId: item.id === "rabbit" ? "bow" : item.id === "panda" ? "sunhat" : "none",
+        anim: item.anim,
+        timeSec: item.offset,
+        facing: item.facing,
+        scale: 1.08,
+      });
+      ctx.restore();
       this.textures.addCanvas(key, canvas);
-      const image = this.add.image(item.x, item.y - 44, key).setDepth(5).setScale(1.08);
+      const image = this.add.image(item.x, item.y - 44, key).setDepth(5).setScale(1.0);
       return {
         canvas,
         ctx,

@@ -4,15 +4,19 @@ import {
   EMOTE_BY_ID,
   LIVING_ROOM_LAYOUT,
   QUICK_MESSAGE_BY_ID,
+  ROOM_LAYOUTS,
 } from "@ene/mission-configs";
 import {
   ENE_CONSTANTS,
   type ChatMessagePayload,
   type ChatSendMessage,
   type EmoteMessage,
+  type EnterDoorMessage,
   type InteractMessage,
   type MoveInputMessage,
+  type RoomTransitionEvent,
   type SelectProfileMessage,
+  type VillaRoomId,
 } from "@ene/shared-types";
 import {
   SlidingWindowRateLimiter,
@@ -31,6 +35,7 @@ import {
   isValidEmoteId,
   isValidOutfitId,
   isValidQuickMessageId,
+  isValidVillaRoomId,
 } from "../validation/validators.js";
 
 export interface VillaRoomJoinOptions {
@@ -78,6 +83,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
   private readonly interactLimiter = new SlidingWindowRateLimiter(8, 2500);
   private readonly chatHistory: ChatMessagePayload[] = [];
   private readonly playerInputs = new Map<string, { dx: number; dy: number; lastMoveAt: number }>();
+  private readonly lastTransitionAt = new Map<string, number>();
   private readonly lastDtTick = 1000 / 20; // 20 Hz simulation tick
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectionSeconds: number = ENE_CONSTANTS.RECONNECTION_SECONDS;
@@ -124,6 +130,9 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     });
     this.onMessage("interact", (client, msg: InteractMessage) => {
       this.handleInteract(client, msg);
+    });
+    this.onMessage("enter_door", (client, msg: EnterDoorMessage) => {
+      this.handleEnterDoor(client, msg);
     });
 
     // Server-authoritative simulation tick (movement + emote expiry)
@@ -224,6 +233,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
 
     this.state.players.delete(sessionId);
     this.playerInputs.delete(sessionId);
+    this.lastTransitionAt.delete(sessionId);
     this.chatLimiter.clear(sessionId);
     this.emoteLimiter.clear(sessionId);
     this.interactLimiter.clear(sessionId);
@@ -410,17 +420,83 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     this.broadcast("player_emote", { sessionId: client.sessionId, emoteId: def.id });
   }
 
+  private handleEnterDoor(client: Client, msg: EnterDoorMessage): void {
+    const player = this.state.players.get(client.sessionId);
+    if (!player || !msg || typeof msg.doorId !== "string") return;
+
+    const now = Date.now();
+    const prev = this.lastTransitionAt.get(client.sessionId) ?? 0;
+    if (now - prev < 650) return;
+
+    const currentRoomId: VillaRoomId = isValidVillaRoomId(player.currentRoom)
+      ? player.currentRoom
+      : "living_room";
+    const roomLayout = ROOM_LAYOUTS[currentRoomId];
+    const door = roomLayout.doors.find((d) => d.id === msg.doorId);
+    if (!door) return;
+
+    const cx = door.x + door.width / 2;
+    const cy = door.y + door.height / 2;
+    const maxDist = Math.max(door.width, door.height) + 100;
+    if (distance(player.x, player.y, cx, cy) > maxDist) return;
+
+    const targetLayout = ROOM_LAYOUTS[door.targetRoom];
+    if (!targetLayout) return;
+
+    const safe = resolvePosition(
+      door.targetX,
+      door.targetY,
+      door.targetX,
+      door.targetY,
+      ENE_CONSTANTS.PLAYER_RADIUS,
+      targetLayout.walkBounds,
+      targetLayout.colliders
+    );
+
+    this.lastTransitionAt.set(client.sessionId, now);
+    this.playerInputs.set(client.sessionId, { dx: 0, dy: 0, lastMoveAt: now });
+    player.currentRoom = door.targetRoom;
+    player.x = safe.x;
+    player.y = safe.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.seatedAtId = "";
+    player.anim = "idle";
+
+    const evt: RoomTransitionEvent = {
+      sessionId: client.sessionId,
+      fromRoom: currentRoomId,
+      toRoom: door.targetRoom,
+      x: safe.x,
+      y: safe.y,
+      doorId: door.id,
+    };
+    this.broadcast("room_transition", evt);
+  }
+
   private handleInteract(client: Client, msg: InteractMessage): void {
     const player = this.state.players.get(client.sessionId);
     if (!player || !msg || typeof msg.objectId !== "string") return;
     if (!this.interactLimiter.allow(client.sessionId)) return;
 
-    const obj = LIVING_ROOM_LAYOUT.interactables.find((i) => i.id === msg.objectId);
+    const currentRoomId: VillaRoomId = isValidVillaRoomId(player.currentRoom)
+      ? player.currentRoom
+      : "living_room";
+    const roomLayout = ROOM_LAYOUTS[currentRoomId];
+
+    // Allow using a door via interact as well
+    const doorMatch = roomLayout.doors.find((d) => d.id === msg.objectId);
+    if (doorMatch) {
+      this.handleEnterDoor(client, { doorId: doorMatch.id });
+      return;
+    }
+
+    const obj = roomLayout.interactables.find((i) => i.id === msg.objectId);
     if (!obj) return;
 
     const cx = obj.x + obj.width / 2;
     const cy = obj.y + obj.height / 2;
-    if (distance(player.x, player.y, cx, cy) > Math.max(obj.width, obj.height) + 95) {
+    if (distance(player.x, player.y, cx, cy) > Math.max(obj.width, obj.height) + 100) {
       return;
     }
 
@@ -430,15 +506,16 @@ export class VillaRoom extends Room<{ state: VillaState }> {
         player.anim = "idle";
       } else {
         player.seatedAtId = obj.id;
-        player.x = cx;
-        player.y = obj.y + obj.height - 6;
+        player.x = obj.seatX ?? cx;
+        player.y = obj.seatY ?? obj.y + obj.height - 6;
         player.anim = "sit";
       }
       this.broadcast("interaction_event", {
         sessionId: client.sessionId,
         objectId: obj.id,
+        roomId: currentRoomId,
         feedback: player.seatedAtId
-          ? `${player.displayName} got cozy on the sofa.`
+          ? `${player.displayName} sat on the ${obj.label.toLowerCase()}.`
           : `${player.displayName} stood up.`,
       });
     } else if (obj.action === "tv") {
@@ -452,25 +529,50 @@ export class VillaRoom extends Room<{ state: VillaState }> {
       this.broadcast("interaction_event", {
         sessionId: client.sessionId,
         objectId: obj.id,
+        roomId: currentRoomId,
         feedback: `TV changed to: ${shows[this.state.tvChannel]}`,
+      });
+    } else if (obj.action === "lamp") {
+      this.state.bedroomLampOn = !this.state.bedroomLampOn;
+      this.broadcast("interaction_event", {
+        sessionId: client.sessionId,
+        objectId: obj.id,
+        roomId: currentRoomId,
+        feedback: this.state.bedroomLampOn
+          ? "Warm bedside lamp switched ON."
+          : "Bedside lamp dimmed OFF — spooky!",
+      });
+    } else if (obj.action === "stove") {
+      this.state.stoveBubbling = !this.state.stoveBubbling;
+      this.broadcast("interaction_event", {
+        sessionId: client.sessionId,
+        objectId: obj.id,
+        roomId: currentRoomId,
+        feedback: this.state.stoveBubbling
+          ? "The soup pot bubbles happily with golden steam!"
+          : "You turned the burner down to simmer.",
       });
     } else if (obj.action === "phone") {
       this.broadcast("interaction_event", {
         sessionId: client.sessionId,
         objectId: obj.id,
-        feedback: `"Click... seven chairs await you." The line goes quiet!`,
+        roomId: currentRoomId,
+        feedback: `"Click... seven chairs await you in the kitchen." The line goes quiet!`,
       });
     } else if (obj.action === "photos") {
       this.broadcast("interaction_event", {
         sessionId: client.sessionId,
         objectId: obj.id,
-        feedback: "A framed photo of six smiling friends... wait, who took the picture?",
+        roomId: currentRoomId,
+        feedback:
+          obj.flavorText ?? "A framed photo of six smiling friends... wait, who took the picture?",
       });
-    } else if (obj.action === "door" || obj.action === "inspect") {
+    } else if (obj.action === "inspect") {
       this.broadcast("interaction_event", {
         sessionId: client.sessionId,
         objectId: obj.id,
-        feedback: `${obj.label}: Coming in the next villa milestone!`,
+        roomId: currentRoomId,
+        feedback: obj.flavorText ?? `You inspect the ${obj.label}.`,
       });
     }
   }
@@ -492,6 +594,10 @@ export class VillaRoom extends Room<{ state: VillaState }> {
 
       const moving = Math.abs(dx) > 0.02 || Math.abs(dy) > 0.02;
       if (moving && !player.seatedAtId) {
+        const currentRoomId: VillaRoomId = isValidVillaRoomId(player.currentRoom)
+          ? player.currentRoom
+          : "living_room";
+        const layout = ROOM_LAYOUTS[currentRoomId];
         const vx = dx * ENE_CONSTANTS.PLAYER_SPEED;
         const vy = dy * ENE_CONSTANTS.PLAYER_SPEED;
         const resolved = resolvePosition(
@@ -500,8 +606,8 @@ export class VillaRoom extends Room<{ state: VillaState }> {
           player.x + vx * dt,
           player.y + vy * dt,
           ENE_CONSTANTS.PLAYER_RADIUS,
-          LIVING_ROOM_LAYOUT.walkBounds,
-          LIVING_ROOM_LAYOUT.colliders
+          layout.walkBounds,
+          layout.colliders
         );
         player.x = resolved.x;
         player.y = resolved.y;

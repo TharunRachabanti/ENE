@@ -1,13 +1,21 @@
 import {
-  ENE_CONSTANTS,
   type CharacterDefinition,
   type CharacterId,
   type EmoteDefinition,
   type EmoteId,
   type QuickMessageDefinition,
   type QuickMessageId,
-  type RoomLayoutConfig,
 } from "@ene/shared-types";
+
+export {
+  ALL_ROOM_IDS,
+  BEDROOM_LAYOUT,
+  GARDEN_LAYOUT,
+  KITCHEN_LAYOUT,
+  LIVING_ROOM_LAYOUT,
+  MYSTERY_ROOM_LAYOUT,
+  ROOM_LAYOUTS,
+} from "./rooms.js";
 
 export const CHARACTERS: CharacterDefinition[] = [
   {
@@ -147,127 +155,6 @@ export const ACCESSORY_LABELS = {
   glasses: "Round Glasses",
   bow: "Ribbon Bow",
 } as const;
-
-export const LIVING_ROOM_LAYOUT: RoomLayoutConfig = {
-  id: "living_room",
-  name: "Living Room",
-  width: ENE_CONSTANTS.WORLD_WIDTH,
-  height: ENE_CONSTANTS.WORLD_HEIGHT,
-  walkBounds: {
-    x: 112,
-    y: 196,
-    width: 1056,
-    height: 446,
-  },
-  spawnPoints: [
-    { x: 520, y: 465 },
-    { x: 640, y: 475 },
-    { x: 760, y: 465 },
-    { x: 500, y: 555 },
-    { x: 640, y: 565 },
-    { x: 780, y: 555 },
-  ],
-  colliders: [
-    // Upper-left bookshelf
-    { x: 118, y: 196, width: 150, height: 68 },
-    // Coffee table centered beneath sofa area
-    { x: 558, y: 318, width: 164, height: 58 },
-  ],
-  interactables: [
-    {
-      id: "living_sofa",
-      label: "Cozy Sofa",
-      roomId: "living_room",
-      x: 520,
-      y: 236,
-      width: 240,
-      height: 68,
-      action: "sit",
-      promptText: "Press E to sit",
-    },
-    {
-      id: "living_tv",
-      label: "Retro TV",
-      roomId: "living_room",
-      x: 998,
-      y: 382,
-      width: 120,
-      height: 90,
-      action: "tv",
-      promptText: "Press E to change channel",
-    },
-    {
-      id: "living_phone",
-      label: "Vintage Telephone",
-      roomId: "living_room",
-      x: 344,
-      y: 230,
-      width: 72,
-      height: 64,
-      action: "phone",
-      promptText: "Press E to answer phone",
-    },
-    {
-      id: "living_photos",
-      label: "Photo Shelf",
-      roomId: "living_room",
-      x: 132,
-      y: 224,
-      width: 124,
-      height: 70,
-      action: "photos",
-      promptText: "Press E to inspect photos",
-    },
-    {
-      id: "door_kitchen",
-      label: "Kitchen Door",
-      roomId: "living_room",
-      x: 100,
-      y: 390,
-      width: 58,
-      height: 110,
-      action: "door",
-      targetRoom: "kitchen",
-      promptText: "Kitchen (Phase 2)",
-    },
-    {
-      id: "door_bedroom",
-      label: "Bedroom Door",
-      roomId: "living_room",
-      x: 1122,
-      y: 390,
-      width: 58,
-      height: 110,
-      action: "door",
-      targetRoom: "bedroom",
-      promptText: "Bedroom (Phase 2)",
-    },
-    {
-      id: "door_garden",
-      label: "Garden Door",
-      roomId: "living_room",
-      x: 590,
-      y: 604,
-      width: 100,
-      height: 52,
-      action: "door",
-      targetRoom: "garden",
-      promptText: "Garden (Phase 2)",
-    },
-    {
-      id: "door_mystery",
-      label: "Locked Mystery Door",
-      roomId: "living_room",
-      x: 896,
-      y: 196,
-      width: 110,
-      height: 60,
-      action: "inspect",
-      targetRoom: "mystery_room",
-      promptText: "Mystery Room (Locked)",
-    },
-  ],
-};
 
 export const EPISODE_ONE = {
   id: "the-seventh-guest",

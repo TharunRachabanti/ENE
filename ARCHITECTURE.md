@@ -10,16 +10,22 @@
 | Database (Phase 5) | Supabase PostgreSQL + Auth + RLS | Pending credentials | Guest auth, persistent profiles, achievements, memory cards. Live coordinates never hit DB. |
 | Mobile (Phase 6) | Capacitor (Android & iOS) | Pending Phase 6 | Reuses the same Phaser/Vite web bundle with safe-area & touch support. |
 
-## Single Source of Truth
+## Single Source of Truth (5-Room Villa)
 
-`packages/mission-configs` exports `LIVING_ROOM_LAYOUT` containing:
+`packages/mission-configs/src/rooms.ts` exports `ROOM_LAYOUTS` for all five connected rooms (`living_room`, `kitchen`, `bedroom`, `garden`, `mystery_room`):
 - Room dimensions (`1280×720`)
-- Walkable interior bounds
-- Furniture colliders
-- Interactable object bounding boxes & actions
-- Six spawn points
+- Walkable interior bounds & furniture colliders
+- Symmetric door portals with safe non-overlapping arrival spawn coordinates
+- Interactable object bounding boxes, seat anchors, actions & flavor text
+- Six spawn points per room
 
-Both `VillaRoom` (server-authoritative physics) and `LivingRoomScene` (client-side prediction & rendering) import the exact same layout and `resolvePosition()` collision helper from `@ene/utilities`.
+Both `VillaRoom` (server-authoritative physics, door validation & interactions) and `VillaRoomScene` (client-side prediction, fade transitions & rendering) import the exact same `ROOM_LAYOUTS` and `resolvePosition()` collision helper from `@ene/utilities`.
+
+### Multi-Room Architecture
+- **Room Topology**: `Living Room` is the central hub connected to `Kitchen` (west), `Bedroom` (east), `Garden` (south), and `Mystery Room` (north-east arch).
+- **Door Portal Validation (`enter_door`)**: Server verifies the player is near a valid portal in their `currentRoom`, enforces a `650ms` transition cooldown, moves `player.currentRoom` + `(x, y)` to a collision-resolved arrival spawn, clears `seatedAtId`, and broadcasts `room_transition`.
+- **Presence Filtering**: Clients render only players whose `currentRoom` matches the local player's room while displaying every friend's room dot on the compact **Villa Mini-Map**.
+- **Viewport Scaling**: `WelcomeScene` uses `Phaser.Scale.ENVELOP` (full-bleed hero art with zero sidebars); `VillaRoomScene` switches to `Phaser.Scale.FIT` so all four walls and doorways remain visible on desktop and mobile.
 
 ## Multiplayer Protocol (Phase 1)
 

@@ -37,6 +37,8 @@ export const VillaState = schema(
     maxPlayers: t.uint8().default(ENE_CONSTANTS.MAX_PLAYERS),
     countdownRemaining: t.float32().default(0),
     tvChannel: t.uint8().default(0),
+    bedroomLampOn: t.boolean().default(true),
+    stoveBubbling: t.boolean().default(true),
     musicPlaying: t.boolean().default(false),
     players: t.map(PlayerState),
   },

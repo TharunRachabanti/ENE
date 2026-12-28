@@ -4,6 +4,7 @@ import {
   EMOTE_BY_ID,
   OUTFIT_LABELS,
   QUICK_MESSAGE_BY_ID,
+  ROOM_LAYOUTS,
 } from "@ene/mission-configs";
 import type {
   AccessoryId,
@@ -11,7 +12,12 @@ import type {
   EmoteId,
   OutfitId,
   QuickMessageId,
+  VillaRoomId,
 } from "@ene/shared-types";
+
+export function isValidVillaRoomId(value: unknown): value is VillaRoomId {
+  return typeof value === "string" && value in ROOM_LAYOUTS;
+}
 
 export function isValidCharacterId(value: unknown): value is CharacterId {
   return typeof value === "string" && value in CHARACTER_BY_ID;

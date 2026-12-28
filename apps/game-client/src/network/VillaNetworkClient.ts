@@ -32,6 +32,8 @@ export interface RoomStateSnapshot {
   maxPlayers: number;
   countdownRemaining: number;
   tvChannel: number;
+  bedroomLampOn: boolean;
+  stoveBubbling: boolean;
   musicPlaying: boolean;
   players: PlayerSnapshot[];
 }
@@ -209,6 +211,10 @@ export class VillaNetworkClient {
     this.room?.send("interact", { objectId });
   }
 
+  sendEnterDoor(doorId: string): void {
+    this.room?.send("enter_door", { doorId });
+  }
+
   async leaveRoom(): Promise<void> {
     if (this.room) {
       const active = this.room;
@@ -231,6 +237,8 @@ export class VillaNetworkClient {
       maxPlayers?: number;
       countdownRemaining?: number;
       tvChannel?: number;
+      bedroomLampOn?: boolean;
+      stoveBubbling?: boolean;
       musicPlaying?: boolean;
       players?: Map<string, Record<string, unknown>> & {
         forEach?: (cb: (val: Record<string, unknown>, key: string) => void) => void;
@@ -272,6 +280,8 @@ export class VillaNetworkClient {
       maxPlayers: Number(raw.maxPlayers ?? 6),
       countdownRemaining: Number(raw.countdownRemaining ?? 0),
       tvChannel: Number(raw.tvChannel ?? 0),
+      bedroomLampOn: raw.bedroomLampOn !== false,
+      stoveBubbling: raw.stoveBubbling !== false,
       musicPlaying: Boolean(raw.musicPlaying),
       players,
     };
@@ -306,6 +316,9 @@ export class VillaNetworkClient {
     });
     room.onMessage("player_emote", () => {
       // Visual emote state is synced authoritatively through PlayerState.activeEmote
+    });
+    room.onMessage("room_transition", () => {
+      // Triggered via authoritative state patch on PlayerState.currentRoom
     });
     room.onMessage(
       "interaction_event",

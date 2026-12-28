@@ -81,6 +81,15 @@ export class AudioManager {
     this.playTone(170, 140, 0.16, "square", 0.05, 0.11);
   }
 
+  playDoorStep(): void {
+    this.playTone(320, 420, 0.11, "triangle", 0.11, 0);
+    this.playTone(460, 560, 0.14, "sine", 0.09, 0.08);
+  }
+
+  playSwitch(): void {
+    this.playTone(720, 520, 0.07, "triangle", 0.1);
+  }
+
   playPhoneRing(): void {
     this.playTone(640, 680, 0.18, "triangle", 0.09, 0);
     this.playTone(640, 680, 0.18, "triangle", 0.09, 0.22);

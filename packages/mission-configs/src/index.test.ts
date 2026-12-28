@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CHARACTERS, EMOTES, LIVING_ROOM_LAYOUT, QUICK_MESSAGES } from "./index.js";
+import { ENE_CONSTANTS } from "@ene/shared-types";
+import { circleIntersectsRect } from "@ene/utilities";
+import {
+  ALL_ROOM_IDS,
+  CHARACTERS,
+  EMOTES,
+  QUICK_MESSAGES,
+  ROOM_LAYOUTS,
+} from "./index.js";
 
 describe("@ene/mission-configs", () => {
   it("defines 8 distinct cartoon characters", () => {
@@ -12,14 +20,63 @@ describe("@ene/mission-configs", () => {
     expect(EMOTES).toHaveLength(8);
   });
 
-  it("defines 6 living room spawn points inside walk bounds", () => {
-    expect(LIVING_ROOM_LAYOUT.spawnPoints).toHaveLength(6);
-    const b = LIVING_ROOM_LAYOUT.walkBounds;
-    for (const sp of LIVING_ROOM_LAYOUT.spawnPoints) {
-      expect(sp.x).toBeGreaterThanOrEqual(b.x);
-      expect(sp.x).toBeLessThanOrEqual(b.x + b.width);
-      expect(sp.y).toBeGreaterThanOrEqual(b.y);
-      expect(sp.y).toBeLessThanOrEqual(b.y + b.height);
+  it("defines all 5 villa rooms with valid spawn points", () => {
+    expect(ALL_ROOM_IDS).toEqual([
+      "living_room",
+      "kitchen",
+      "bedroom",
+      "garden",
+      "mystery_room",
+    ]);
+
+    for (const roomId of ALL_ROOM_IDS) {
+      const room = ROOM_LAYOUTS[roomId];
+      expect(room.spawnPoints).toHaveLength(6);
+      const b = room.walkBounds;
+      for (const sp of room.spawnPoints) {
+        expect(sp.x).toBeGreaterThanOrEqual(b.x);
+        expect(sp.x).toBeLessThanOrEqual(b.x + b.width);
+        expect(sp.y).toBeGreaterThanOrEqual(b.y);
+        expect(sp.y).toBeLessThanOrEqual(b.y + b.height);
+      }
+    }
+  });
+
+  it("connects every doorway symmetrically to a safe non-overlapping arrival point", () => {
+    const r = ENE_CONSTANTS.PLAYER_RADIUS;
+    for (const roomId of ALL_ROOM_IDS) {
+      const room = ROOM_LAYOUTS[roomId];
+      expect(room.doors.length).toBeGreaterThan(0);
+
+      for (const door of room.doors) {
+        const dest = ROOM_LAYOUTS[door.targetRoom];
+        expect(dest).toBeDefined();
+
+        // Arrival point must be inside destination walkBounds
+        const b = dest.walkBounds;
+        expect(door.targetX).toBeGreaterThanOrEqual(b.x + r);
+        expect(door.targetX).toBeLessThanOrEqual(b.x + b.width - r);
+        expect(door.targetY).toBeGreaterThanOrEqual(b.y + r);
+        expect(door.targetY).toBeLessThanOrEqual(b.y + b.height - r);
+
+        // Arrival point must NOT overlap any collider in destination room
+        for (const col of dest.colliders) {
+          expect(circleIntersectsRect(door.targetX, door.targetY, r, col)).toBe(false);
+        }
+
+        // Arrival point must NOT land immediately inside a return door portal (bounce prevention)
+        for (const d of dest.doors) {
+          const insidePortal =
+            door.targetX >= d.x - 10 &&
+            door.targetX <= d.x + d.width + 10 &&
+            door.targetY >= d.y - 10 &&
+            door.targetY <= d.y + d.height + 10;
+          expect(insidePortal).toBe(false);
+        }
+
+        // Destination must have a door back to the originating room
+        expect(dest.doors.some((d) => d.targetRoom === roomId)).toBe(true);
+      }
     }
   });
 });

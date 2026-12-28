@@ -1,10 +1,12 @@
 import type Phaser from "phaser";
 import {
   ACCESSORY_LABELS,
+  CHARACTER_BY_ID,
   CHARACTERS,
   EMOTES,
   OUTFIT_LABELS,
   QUICK_MESSAGES,
+  ROOM_LAYOUTS,
 } from "@ene/mission-configs";
 import {
   ENE_CONSTANTS,
@@ -12,10 +14,11 @@ import {
   type CharacterAnimationState,
   type CharacterId,
   type ChatMessagePayload,
+  type DoorPortal,
   type EmoteId,
-  type InteractableObject,
   type OutfitId,
   type QuickMessageId,
+  type VillaRoomId,
 } from "@ene/shared-types";
 import { isValidRoomCode, normalizeRoomCode, sanitizeDisplayName } from "@ene/utilities";
 import { audioManager } from "../audio/AudioManager";
@@ -29,7 +32,7 @@ import {
   type LocalProfile,
   type RoomStateSnapshot,
 } from "../network/VillaNetworkClient";
-import type { LivingRoomScene } from "../scenes/LivingRoomScene";
+import type { RoomPromptTarget, VillaRoomScene } from "../scenes/VillaRoomScene";
 
 type ScreenName = "welcome" | "room_setup" | "character_select" | "lobby" | "living_room";
 type RoomSetupMode = "create" | "join";
@@ -95,11 +98,16 @@ export class EneUIApp {
   private previewRaf: number | null = null;
   private openModal: "none" | "how_to_play" | "settings" = "none";
   private hudTray: "none" | "emotes" | "quick" = "none";
-  private nearbyInteractable: InteractableObject | null = null;
+  private chatCollapsed = false;
+  private hasUnreadChat = false;
+  private nearbyTarget: RoomPromptTarget | null = null;
+  private currentRoomId: VillaRoomId = "living_room";
   private toastText = "";
   private toastTimer: number | null = null;
   private avatarCache = new Map<string, string>();
   private soloTvChannel = 0;
+  private soloBedroomLampOn = true;
+  private soloStoveBubbling = true;
 
   constructor(
     private readonly uiRoot: HTMLElement,
@@ -119,7 +127,12 @@ export class EneUIApp {
       onChatMessage: (msg) => {
         this.chatMessages.push(msg);
         if (this.chatMessages.length > 60) this.chatMessages.shift();
-        if (this.screen === "living_room") this.updateChatLogDOM();
+        if (this.chatCollapsed && this.screen === "living_room") {
+          this.hasUnreadChat = true;
+          this.updateChatContainerDOM();
+        } else if (this.screen === "living_room") {
+          this.updateChatLogDOM();
+        }
       },
       onChatHistory: (msgs) => {
         this.chatMessages = msgs.slice(-60);
@@ -128,7 +141,7 @@ export class EneUIApp {
       onInteractionEvent: (evt) => {
         this.showToast(evt.feedback);
         if (evt.objectId === "living_phone") audioManager.playPhoneRing();
-        else if (evt.objectId === "door_mystery") audioManager.playDoorLocked();
+        else if (evt.objectId === "bedroom_lamp") audioManager.playSwitch();
         else audioManager.playPop();
       },
       onServerError: (message) => {
@@ -153,15 +166,20 @@ export class EneUIApp {
     this.render();
   }
 
-  private getLivingRoomScene(): LivingRoomScene | null {
-    const scene = this.game.scene.getScene("LivingRoomScene") as LivingRoomScene | null;
-    return scene && this.game.scene.isActive("LivingRoomScene") ? scene : null;
+  private getVillaScene(): VillaRoomScene | null {
+    const scene = this.game.scene.getScene("VillaRoomScene") as VillaRoomScene | null;
+    return scene && this.game.scene.isActive("VillaRoomScene") ? scene : null;
   }
 
   private handleRoomState(snapshot: RoomStateSnapshot): void {
     this.roomSnapshot = snapshot;
+    const myId = this.network.getSessionId();
+    const me = snapshot.players.find((p) => p.sessionId === myId);
+    if (me && me.currentRoom !== this.currentRoomId) {
+      this.currentRoomId = me.currentRoom;
+      audioManager.playDoorStep();
+    }
 
-    // Transition automatically from Lobby → Living Room when countdown completes
     if (snapshot.phase === "exploring" && this.screen === "lobby") {
       this.enterLivingRoom("online");
       return;
@@ -177,10 +195,15 @@ export class EneUIApp {
     if (this.screen === "lobby") {
       this.render();
     } else if (this.screen === "living_room") {
-      const scene = this.getLivingRoomScene();
+      const scene = this.getVillaScene();
       scene?.syncPlayers(snapshot.players);
-      scene?.setTvChannel(snapshot.tvChannel);
+      scene?.setRoomProps({
+        tvChannel: snapshot.tvChannel,
+        bedroomLampOn: snapshot.bedroomLampOn,
+        stoveBubbling: snapshot.stoveBubbling,
+      });
       this.updateHudCountDOM();
+      this.updateMiniMapDOM();
     }
   }
 
@@ -188,22 +211,32 @@ export class EneUIApp {
     this.playMode = mode;
     this.screen = "living_room";
     this.hudTray = "none";
-    this.nearbyInteractable = null;
+    this.nearbyTarget = null;
+    this.hasUnreadChat = false;
+
+    const latestSnap = mode === "online" ? this.network.buildSnapshot() : null;
+    if (latestSnap) this.roomSnapshot = latestSnap;
+    const myId = mode === "online" ? this.network.getSessionId() : "solo_local";
+    const me = latestSnap?.players.find((p) => p.sessionId === myId);
+    this.currentRoomId = me?.currentRoom ?? "living_room";
 
     if (this.game.scene.isActive("WelcomeScene")) {
       this.game.scene.stop("WelcomeScene");
     }
-    this.game.scene.start("LivingRoomScene", {
+    this.game.scene.start("VillaRoomScene", {
       mode,
-      localSessionId: mode === "online" ? this.network.getSessionId() : "solo_local",
+      roomId: this.currentRoomId,
+      localSessionId: myId,
       localProfile: {
         displayName: this.profile.displayName,
         characterId: this.profile.characterId,
         outfitId: this.profile.outfitId,
         accessoryId: this.profile.accessoryId,
       },
-      initialPlayers: mode === "online" ? (this.roomSnapshot?.players ?? []) : [],
-      tvChannel: mode === "online" ? (this.roomSnapshot?.tvChannel ?? 0) : this.soloTvChannel,
+      initialPlayers: latestSnap?.players ?? [],
+      tvChannel: latestSnap?.tvChannel ?? this.soloTvChannel,
+      bedroomLampOn: latestSnap?.bedroomLampOn ?? this.soloBedroomLampOn,
+      stoveBubbling: latestSnap?.stoveBubbling ?? this.soloStoveBubbling,
       callbacks: {
         onMoveInput: (dx: number, dy: number) => {
           if (this.playMode === "online") {
@@ -211,10 +244,13 @@ export class EneUIApp {
           }
         },
         onInteractRequest: (objectId: string) => this.handleInteraction(objectId),
-        onNearbyChange: (obj: InteractableObject | null) => {
-          this.nearbyInteractable = obj;
+        onDoorRequest: (door: DoorPortal) => this.handleDoorRequest(door),
+        onNearbyChange: (target: RoomPromptTarget | null) => {
+          this.nearbyTarget = target;
           this.updatePromptDOM();
         },
+        getLatestPlayers: () =>
+          this.playMode === "online" ? this.network.buildSnapshot().players : [],
       },
     });
 
@@ -225,7 +261,7 @@ export class EneUIApp {
           sessionId: "system",
           senderName: "Villa",
           characterId: "cat",
-          text: "Offline Solo Preview — explore the Living Room! Start the Colyseus server to invite 6 friends.",
+          text: "Offline Solo Preview — walk through any doorway to explore all 5 rooms!",
           kind: "system",
           timestamp: Date.now(),
         },
@@ -236,42 +272,77 @@ export class EneUIApp {
     this.render();
   }
 
+  private handleDoorRequest(door: DoorPortal): void {
+    audioManager.playDoorStep();
+    if (this.playMode === "online") {
+      this.network.sendEnterDoor(door.id);
+      return;
+    }
+    const scene = this.getVillaScene();
+    if (!scene) return;
+    this.currentRoomId = door.targetRoom;
+    scene.transitionToRoom(door.targetRoom, door.targetX, door.targetY);
+    this.updateHudCountDOM();
+    this.updateMiniMapDOM();
+    this.showToast(`Entered the ${ROOM_LAYOUTS[door.targetRoom].name}`);
+  }
+
   private handleInteraction(objectId: string): void {
     if (this.playMode === "online") {
       this.network.sendInteract(objectId);
       return;
     }
 
-    const scene = this.getLivingRoomScene();
+    const scene = this.getVillaScene();
     if (!scene) return;
-    if (objectId === "living_sofa") {
-      const seated = scene.setSoloSeated("living_sofa", 640, 298);
-      this.showToast(seated ? "Cozy spot! Press WASD or E to stand up." : "Back on your feet!");
+    const room = ROOM_LAYOUTS[this.currentRoomId];
+    const obj = room.interactables.find((i) => i.id === objectId);
+    if (!obj) return;
+
+    if (obj.action === "sit") {
+      const seated = scene.setSoloSeated(
+        obj.id,
+        obj.seatX ?? obj.x + obj.width / 2,
+        obj.seatY ?? obj.y + obj.height - 6
+      );
+      this.showToast(
+        seated ? `Cozy! Press WASD or E to leave the ${obj.label.toLowerCase()}.` : "Back on your feet!"
+      );
       audioManager.playPop();
-    } else if (objectId === "living_tv") {
+    } else if (obj.action === "tv") {
       this.soloTvChannel = (this.soloTvChannel + 1) % 4;
-      scene.setTvChannel(this.soloTvChannel);
+      scene.setRoomProps({ tvChannel: this.soloTvChannel });
       const shows = ["Cozy Fireplace", "Mystery Static...?", "Cartoon Cooking Show", "Starlight Weather"];
       this.showToast(`TV changed to: ${shows[this.soloTvChannel]}`);
       audioManager.playPop();
-    } else if (objectId === "living_phone") {
-      audioManager.playPhoneRing();
-      this.showToast(`"Click... seven chairs await you." The line goes quiet!`);
-    } else if (objectId === "living_photos") {
+    } else if (obj.action === "lamp") {
+      this.soloBedroomLampOn = !this.soloBedroomLampOn;
+      scene.setRoomProps({ bedroomLampOn: this.soloBedroomLampOn });
+      this.showToast(
+        this.soloBedroomLampOn ? "Warm bedside lamp switched ON." : "Bedside lamp dimmed OFF — spooky!"
+      );
+      audioManager.playSwitch();
+    } else if (obj.action === "stove") {
+      this.soloStoveBubbling = !this.soloStoveBubbling;
+      scene.setRoomProps({ stoveBubbling: this.soloStoveBubbling });
+      this.showToast(
+        this.soloStoveBubbling
+          ? "The soup pot bubbles happily with golden steam!"
+          : "You turned the burner down to simmer."
+      );
       audioManager.playPop();
-      this.showToast("A framed photo of six smiling friends... wait, who took the picture?");
-    } else if (objectId === "door_mystery") {
-      audioManager.playDoorLocked();
-      this.showToast("Mystery Room is locked! Solve the villa clues in Phase 4.");
+    } else if (obj.action === "phone") {
+      audioManager.playPhoneRing();
+      this.showToast(`"Click... seven chairs await you in the kitchen." The line goes quiet!`);
     } else {
-      audioManager.playDoorLocked();
-      this.showToast("This wing opens in Phase 2: Complete Villa!");
+      audioManager.playPop();
+      this.showToast(obj.flavorText ?? `You inspect the ${obj.label}.`);
     }
   }
 
   private leaveToScene(target: "WelcomeScene"): void {
-    if (this.game.scene.isActive("LivingRoomScene")) {
-      this.game.scene.stop("LivingRoomScene");
+    if (this.game.scene.isActive("VillaRoomScene")) {
+      this.game.scene.stop("VillaRoomScene");
     }
     if (!this.game.scene.isActive(target)) {
       this.game.scene.start(target);
@@ -284,7 +355,7 @@ export class EneUIApp {
     this.infoMessage = "";
     this.openModal = "none";
     this.hudTray = "none";
-    this.nearbyInteractable = null;
+    this.nearbyTarget = null;
     if (this.playMode === "online" && this.network.isConnected()) {
       await this.network.leaveRoom();
     }
@@ -881,13 +952,14 @@ export class EneUIApp {
   }
 
   // ------------------------------------------------------------------
-  // SCREEN 6: LIVING ROOM HUD
+  // SCREEN 6: VILLA HUD (MINI-MAP + COLLAPSIBLE CHAT + CONTROLS)
   // ------------------------------------------------------------------
   private renderLivingRoomHud(): HTMLElement {
     const hud = document.createElement("div");
     hud.className = "ene-hud";
     const isOnline = this.playMode === "online";
     const count = isOnline ? (this.roomSnapshot?.players.filter((p) => p.isConnected).length ?? 1) : 1;
+    const roomName = ROOM_LAYOUTS[this.currentRoomId].name;
 
     hud.innerHTML = `
       <div class="ene-hud-top">
@@ -896,11 +968,14 @@ export class EneUIApp {
             <span class="ene-dot" id="hud-conn-dot"></span>
             <span>${isOnline ? `Villa ${escapeHtml(this.roomSnapshot?.roomCode ?? "")}` : "Solo Preview (Offline)"}</span>
           </div>
-          <div class="ene-hud-pill" id="hud-player-count">👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · Living Room</div>
+          <div class="ene-hud-pill" id="hud-player-count">👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${escapeHtml(roomName)}</div>
         </div>
-        <div class="ene-hud-pill-group">
-          <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-settings">⚙️</button>
-          <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-leave">Exit</button>
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+          <div class="ene-hud-pill-group">
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-settings">⚙️</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-leave">Exit</button>
+          </div>
+          <div class="ene-minimap" id="hud-minimap" aria-label="Villa mini-map"></div>
         </div>
       </div>
 
@@ -911,13 +986,7 @@ export class EneUIApp {
       </div>
 
       <div class="ene-hud-bottom">
-        <div class="ene-chat-panel interactive">
-          <div class="ene-chat-log" id="hud-chat-log"></div>
-          <form class="ene-chat-form" id="hud-chat-form">
-            <input class="ene-chat-input" id="hud-chat-input" maxlength="${ENE_CONSTANTS.CHAT_MAX_LENGTH}" placeholder="${isOnline ? "Say hi to friends..." : "Try chat preview..."}" autocomplete="off" />
-            <button class="ene-btn ene-btn-primary ene-btn-sm" type="submit" style="min-height:32px; padding:4px 12px;">Send</button>
-          </form>
-        </div>
+        <div id="hud-chat-slot" class="interactive"></div>
 
         <div class="ene-action-bar interactive">
           <div id="hud-tray-slot"></div>
@@ -935,7 +1004,7 @@ export class EneUIApp {
     });
     hud.querySelector("#hud-leave")?.addEventListener("click", () => this.goToWelcome());
     hud.querySelector("#hud-prompt")?.addEventListener("click", () => {
-      if (this.nearbyInteractable) this.handleInteraction(this.nearbyInteractable.id);
+      this.getVillaScene()?.triggerNearby();
     });
 
     hud.querySelector("#hud-btn-emotes")?.addEventListener("click", () => {
@@ -947,8 +1016,61 @@ export class EneUIApp {
       this.updateTrayDOM();
     });
 
-    const form = hud.querySelector("#hud-chat-form") as HTMLFormElement;
-    const input = hud.querySelector("#hud-chat-input") as HTMLInputElement;
+    this.attachJoystickHandlers(
+      hud.querySelector("#hud-joystick") as HTMLElement,
+      hud.querySelector("#hud-joystick-knob") as HTMLElement
+    );
+
+    setTimeout(() => {
+      this.updateChatContainerDOM();
+      this.updateStatusDotDOM();
+      this.updatePromptDOM();
+      this.updateMiniMapDOM();
+    }, 0);
+
+    return hud;
+  }
+
+  private updateChatContainerDOM(): void {
+    const slot = this.uiRoot.querySelector("#hud-chat-slot");
+    if (!slot) return;
+    slot.innerHTML = "";
+
+    if (this.chatCollapsed) {
+      const btn = document.createElement("button");
+      btn.className = "ene-btn ene-btn-cream ene-btn-sm ene-chat-pill-collapsed";
+      btn.innerHTML = `💬 Chat${this.hasUnreadChat ? `<span class="ene-unread-dot"></span>` : ""}`;
+      btn.addEventListener("click", () => {
+        this.chatCollapsed = false;
+        this.hasUnreadChat = false;
+        this.updateChatContainerDOM();
+      });
+      slot.appendChild(btn);
+      return;
+    }
+
+    const isOnline = this.playMode === "online";
+    const panel = document.createElement("div");
+    panel.className = "ene-chat-panel";
+    panel.innerHTML = `
+      <div class="ene-chat-header">
+        <span class="ene-chat-title">💬 Villa Chat</span>
+        <button class="ene-chat-toggle-btn" id="hud-chat-collapse" title="Collapse chat">−</button>
+      </div>
+      <div class="ene-chat-log" id="hud-chat-log"></div>
+      <form class="ene-chat-form" id="hud-chat-form">
+        <input class="ene-chat-input" id="hud-chat-input" maxlength="${ENE_CONSTANTS.CHAT_MAX_LENGTH}" placeholder="${isOnline ? "Say hi to friends..." : "Try chat preview..."}" autocomplete="off" />
+        <button class="ene-btn ene-btn-primary ene-btn-sm" type="submit" style="min-height:32px; padding:4px 12px;">Send</button>
+      </form>
+    `;
+
+    panel.querySelector("#hud-chat-collapse")?.addEventListener("click", () => {
+      this.chatCollapsed = true;
+      this.updateChatContainerDOM();
+    });
+
+    const form = panel.querySelector("#hud-chat-form") as HTMLFormElement;
+    const input = panel.querySelector("#hud-chat-input") as HTMLInputElement;
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const text = input.value.trim();
@@ -971,18 +1093,52 @@ export class EneUIApp {
       input.blur();
     });
 
-    this.attachJoystickHandlers(
-      hud.querySelector("#hud-joystick") as HTMLElement,
-      hud.querySelector("#hud-joystick-knob") as HTMLElement
-    );
+    slot.appendChild(panel);
+    this.updateChatLogDOM();
+  }
 
-    setTimeout(() => {
-      this.updateChatLogDOM();
-      this.updateStatusDotDOM();
-      this.updatePromptDOM();
-    }, 0);
+  private updateMiniMapDOM(): void {
+    const map = this.uiRoot.querySelector("#hud-minimap");
+    if (!map) return;
 
-    return hud;
+    const gridLayout: Array<{ col: number; row: number; roomId: VillaRoomId }> = [
+      { col: 2, row: 1, roomId: "mystery_room" },
+      { col: 1, row: 2, roomId: "kitchen" },
+      { col: 2, row: 2, roomId: "living_room" },
+      { col: 3, row: 2, roomId: "bedroom" },
+      { col: 2, row: 3, roomId: "garden" },
+    ];
+
+    const players =
+      this.playMode === "online"
+        ? (this.roomSnapshot?.players.filter((p) => p.isConnected) ?? [])
+        : [
+            {
+              sessionId: "solo_local",
+              displayName: this.profile.displayName,
+              characterId: this.profile.characterId,
+              currentRoom: this.currentRoomId,
+            },
+          ];
+
+    map.innerHTML = gridLayout
+      .map((cell) => {
+        const cfg = ROOM_LAYOUTS[cell.roomId];
+        const isCurrent = cell.roomId === this.currentRoomId;
+        const here = players.filter((p) => p.currentRoom === cell.roomId);
+        const dots = here
+          .map(
+            (p) =>
+              `<span class="ene-minimap-dot" style="background:${CHARACTER_BY_ID[p.characterId]?.primaryColor ?? "#DF6442"};" title="${escapeAttr(p.displayName)}"></span>`
+          )
+          .join("");
+        return `
+          <div class="ene-minimap-cell ${isCurrent ? "active" : ""}" style="grid-column:${cell.col}; grid-row:${cell.row};">
+            <span>${escapeHtml(cfg.shortName)}</span>
+            <div class="ene-minimap-dots">${dots}</div>
+          </div>`;
+      })
+      .join("");
   }
 
   private updateTrayDOM(): void {
@@ -1027,7 +1183,7 @@ export class EneUIApp {
     if (this.playMode === "online") {
       this.network.sendEmote(emoteId);
     } else {
-      this.getLivingRoomScene()?.triggerLocalEmoteSolo(emoteId);
+      this.getVillaScene()?.triggerLocalEmoteSolo(emoteId);
     }
   }
 
@@ -1065,9 +1221,12 @@ export class EneUIApp {
 
   private updateHudCountDOM(): void {
     const el = this.uiRoot.querySelector("#hud-player-count");
-    if (!el || !this.roomSnapshot) return;
-    const count = this.roomSnapshot.players.filter((p) => p.isConnected).length;
-    el.textContent = `👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · Living Room`;
+    if (!el) return;
+    const count =
+      this.playMode === "online"
+        ? (this.roomSnapshot?.players.filter((p) => p.isConnected).length ?? 1)
+        : 1;
+    el.textContent = `👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${ROOM_LAYOUTS[this.currentRoomId].name}`;
   }
 
   private updateStatusDotDOM(): void {
@@ -1085,9 +1244,9 @@ export class EneUIApp {
   private updatePromptDOM(): void {
     const btn = this.uiRoot.querySelector("#hud-prompt") as HTMLElement | null;
     if (!btn) return;
-    if (this.nearbyInteractable) {
+    if (this.nearbyTarget) {
       btn.style.display = "block";
-      btn.textContent = `✨ ${this.nearbyInteractable.label} — ${this.nearbyInteractable.promptText}`;
+      btn.textContent = `${this.nearbyTarget.kind === "door" ? "🚪" : "✨"} ${this.nearbyTarget.label} — ${this.nearbyTarget.promptText}`;
     } else {
       btn.style.display = "none";
     }
@@ -1109,13 +1268,13 @@ export class EneUIApp {
         dy = (dy / dist) * maxR;
       }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      this.getLivingRoomScene()?.setTouchVector(dx / maxR, dy / maxR);
+      this.getVillaScene()?.setTouchVector(dx / maxR, dy / maxR);
     };
 
     const reset = () => {
       activeId = null;
       knob.style.transform = "translate(0px, 0px)";
-      this.getLivingRoomScene()?.setTouchVector(0, 0);
+      this.getVillaScene()?.setTouchVector(0, 0);
     };
 
     zone.addEventListener("pointerdown", (e) => {
@@ -1148,12 +1307,13 @@ export class EneUIApp {
         </p>
         <ul style="line-height:1.65; padding-left:20px; margin:0 0 16px;">
           <li><strong>Create or Join:</strong> One friend clicks <em>Play Together</em> and shares the 6-letter code or invite link.</li>
+          <li><strong>Explore All 5 Rooms:</strong> Walk through glowing doorways to visit the Kitchen, Bedroom, Garden & Mystery Room!</li>
           <li><strong>Move:</strong> Use <code>WASD</code> or Arrow keys on desktop, or the touch joystick on mobile.</li>
-          <li><strong>Interact:</strong> Walk near the sofa, TV, photo shelf, or red telephone and press <code>E</code> (or tap the prompt).</li>
-          <li><strong>Hang Out:</strong> Chat, fire quick messages, and trigger animated emotes together!</li>
+          <li><strong>Interact:</strong> Walk near furniture, lamps, stove pots, or photo walls and press <code>E</code> (or tap the prompt).</li>
+          <li><strong>Hang Out:</strong> Chat (collapsible!), fire quick messages, check the mini-map, and trigger animated emotes together!</li>
         </ul>
         <p class="ene-subtitle" style="margin-bottom:14px;">
-          <strong>Phase 1 live now:</strong> Private 6-player rooms, Living Room sync, chat, quick messages, and emotes. Kitchen, Bedroom, Garden, mini-games & The Seventh Guest story follow next!
+          <strong>Phase 2 live now:</strong> Full 5-room interactive villa with synchronized room transitions, mini-map, and cozy interactions. Mini-games & The Seventh Guest story follow next!
         </p>
         <button class="ene-btn ene-btn-primary" id="modal-ok" style="width:100%;">Got It!</button>
       </div>

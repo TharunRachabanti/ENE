@@ -90,6 +90,19 @@ export interface Rect {
   height: number;
 }
 
+export interface DoorPortal {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  targetRoom: VillaRoomId;
+  targetX: number;
+  targetY: number;
+  promptText: string;
+}
+
 export interface InteractableObject {
   id: string;
   label: string;
@@ -98,19 +111,27 @@ export interface InteractableObject {
   y: number;
   width: number;
   height: number;
-  action: "sit" | "tv" | "radio" | "photos" | "phone" | "door" | "inspect";
+  action: "sit" | "tv" | "radio" | "photos" | "phone" | "door" | "inspect" | "lamp" | "stove";
   targetRoom?: VillaRoomId;
+  targetX?: number;
+  targetY?: number;
+  seatX?: number;
+  seatY?: number;
   promptText: string;
+  flavorText?: string;
 }
 
 export interface RoomLayoutConfig {
   id: VillaRoomId;
   name: string;
+  shortName: string;
+  accentColor: string;
   width: number;
   height: number;
   spawnPoints: Array<{ x: number; y: number }>;
   walkBounds: Rect;
   colliders: Rect[];
+  doors: DoorPortal[];
   interactables: InteractableObject[];
 }
 
@@ -173,6 +194,19 @@ export interface ChatSendMessage {
 
 export interface InteractMessage {
   objectId: string;
+}
+
+export interface EnterDoorMessage {
+  doorId: string;
+}
+
+export interface RoomTransitionEvent {
+  sessionId: string;
+  fromRoom: VillaRoomId;
+  toRoom: VillaRoomId;
+  x: number;
+  y: number;
+  doorId: string;
 }
 
 export interface RoomLookupResponse {

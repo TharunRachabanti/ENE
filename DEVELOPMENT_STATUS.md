@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-28
 
-## Current Milestone: Phase 1 — Six-Player Multiplayer Prototype
+## Current Milestone: Phase 2 — Complete 5-Room Villa (Completed)
 
 ### Completed Features
 
@@ -12,31 +12,32 @@ Last updated: 2026-12-28
   - `phaser@3.90.0` (latest Phaser 3.x matching locked stack)
   - `colyseus@^0.18.12`, `@colyseus/sdk@^0.18.11`, `@colyseus/schema@^5.0.53`, `@colyseus/ws-transport@^0.18.5`
   - `typescript@^5.9.3`, `vite@^7.3.8`, `vitest@^5.1.2`, `express@^5.3.0`
-- [x] Monorepo workspace structure created (`apps/game-client`, `apps/multiplayer-server`, `packages/shared-types`, `packages/utilities`, `packages/mission-configs`).
+- [x] Monorepo workspace structure (`apps/game-client`, `apps/multiplayer-server`, `packages/shared-types`, `packages/utilities`, `packages/mission-configs`).
 - [x] `.env.example`, `.gitignore`, `.prettierrc`, `tsconfig.base.json`, `README.md`, `ARCHITECTURE.md`, `TESTING.md`.
 
-#### Phase 1: Six-Player Prototype
-- [x] Original cozy illustrated golden-hour villa Welcome Screen (Phaser animated porch guests + fireflies + crisp UI).
-- [x] Create Room & Join Room flow with server-generated unique 6-character invitation codes (ambiguous chars `0/O/1/I/L` excluded).
-- [x] Invitation link support (`?room=CODE`), Copy Invite Link, and native Web Share API button when available.
-- [x] Character Selection screen with 8 original cartoon characters (Fox, Panda, Rabbit, Cat, Bear, Monkey, Dog, Penguin), 4 outfits, 7 hats/accessories, display name, and live animated preview for all 8 states.
-- [x] 6-slot Friend Lobby showing avatar, display name, online/reconnecting status, Ready status, Room Owner crown, and countdown before entering.
-- [x] Owner can start full adventure at 4–6 ready players OR click **Enter Living Room Now** to test multiplayer immediately with 1–6 players.
-- [x] Authoritative Colyseus `VillaRoom`:
-  - Max 6 players per room, private room codes, room lookup HTTP endpoint (`GET /api/rooms/:code`).
-  - Server-side movement simulation (20 Hz), speed/bounds/collider validation, duplicate connection replacement, owner transfer on leave.
-  - Disconnection grace window (`RECONNECTION_SECONDS`, default 45s).
-  - Rate-limited text chat, 8 quick messages, 8 animated emotes, and furniture interaction validation.
-- [x] Illustrated top-down 3/4 **Living Room** scene:
-  - Honey-oak plank floor, sunlit arched windows, woven rug, plush teal sofa, armchairs, coffee table with wax-sealed invitation envelope, bookshelf with photo frames, vintage red rotary telephone, retro TV console with animated channels, lamps, potted plants, and doorways to Kitchen/Bedroom/Garden/Mystery Room.
-  - Smooth 60 FPS local movement (WASD / Arrow keys / mobile touch joystick) + remote player interpolation + proximity interaction prompts (`E` key or tap).
-  - Synthesized Web Audio ambient loop + SFX with Mute/Volume settings.
-  - Clearly labeled Offline Solo Preview mode if running without the multiplayer server.
-- [x] Unit tests for `@ene/utilities` and `@ene/mission-configs` passing (8/8 tests).
-- [x] End-to-end 6-player WebSocket smoke test verified against live Colyseus server (room creation, code lookup, 6 simultaneous joins, movement simulation, chat delivery, emote broadcast, ready check + 3s countdown, clean room disposal).
+#### Phase 1: Six-Player Prototype & Live-Test Fixes
+- [x] **Fixed missing player character in Living Room**: Phaser `scene.isActive()` returns `false` during `create()` (`CREATING` status), preventing initial player spawn in 1-player rooms. Replaced with explicit `isSceneReady` flag + pre-drawn initial CanvasTexture frames before registering textures for WebGL safety.
+- [x] **Polished Welcome Screen layout**: Switched Welcome scene to full-bleed `ENVELOP` scaling (zero purple sidebars), moved logo & tagline higher into upper twilight sky with soft contrast pill, and positioned the 4 waving porch characters cleanly above the compact bottom button dock.
+- [x] **Added collapsible chat panel** with unread dot badge when minimized.
+- [x] Create/Join Room flow with unique 6-character codes, `?room=CODE` invite link support, Copy Link, and native Share.
+- [x] Character Selection screen (8 original cartoon animals, 4 outfits, 7 hats/accessories, live animation preview).
+- [x] 6-slot Friend Lobby with ready checks, owner crown, countdown, and immediate test entry.
+- [x] Authoritative Colyseus `VillaRoom` with 20 Hz movement, rate-limited chat/emotes/interactions, reconnection grace window, duplicate session replacement, and owner transfer.
+
+#### Phase 2: Complete 5-Room Interactive Villa
+- [x] Structured shared room layouts, bounds, colliders, interactables, spawn points, and symmetric door portals (`packages/mission-configs/src/rooms.ts`) for:
+  1. **Living Room** (sofa, retro TV, vintage phone, photo shelf, wax-sealed letter)
+  2. **Kitchen** (stove & bubbling soup pot, mint fridge, spice pantry, dining table with **7 chairs**)
+  3. **Bedroom** (quilted bed, toggleable bedside lamp, oak wardrobe, locked crescent-keyhole dresser, memory photo wall)
+  4. **Garden** (lily fountain with animated ripples, courtyard bench, glowing lantern flowers, painter's easel nook)
+  5. **Mystery Room** (carved 6-symbol mural wall, grandfather clock, locked cabinet, sealed treasure chest pedestal, floating dust motes)
+- [x] Server-authoritative room transitions (`enter_door`) validating doorway proximity, `650ms` cooldown, and per-room bounds/colliders.
+- [x] Clients render only players currently in the same room while the compact **Villa Mini-Map** shows all 5 rooms and colored avatar dots for every friend's location.
+- [x] Smooth camera fade transitions between rooms with arrival cooldown so players never bounce back through doorways.
+- [x] Synced room prop states (`tvChannel`, `bedroomLampOn`, `stoveBubbling`) + subtle door/switch/interaction SFX in `AudioManager`.
+- [x] Multi-room unit tests + live multi-client 5-room WebSocket smoke test.
 
 ### Pending / Remaining Phases
-- **Phase 2 — Complete Villa:** Kitchen, Bedroom, Garden, and Mystery Room scenes + room transitions + mini-map.
 - **Phase 3 — Mini-games:** *The Impossible Dinner* (Kitchen), *The Photograph That Never Happened* (Bedroom), *The Garden of Living Drawings* (Garden).
 - **Phase 4 — Story Episode 1:** *The Seventh Guest* dialogues, clue sharing across pairs, surprise event manager, *Six Keys of Time* finale, branching endings.
 - **Phase 5 — Persistence:** Supabase Auth (guest/anonymous + linking), PostgreSQL migrations, RLS policies, achievements, session history, group memory cards.
