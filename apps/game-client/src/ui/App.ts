@@ -132,7 +132,9 @@ export class EneUIApp {
   private introSlideIndex = 0;
   private relayClues: RelayClueItem[] = [];
   private hudTray: "none" | "emotes" | "quick" = "none";
-  private chatCollapsed = false;
+  private chatCollapsed = typeof window !== "undefined" && window.innerHeight <= 520;
+  private minimapExpanded =
+    typeof window !== "undefined" && window.innerWidth >= 900 && window.innerHeight >= 560;
   private hasUnreadChat = false;
   private rotateBannerDismissed = false;
   private nearbyTarget: RoomPromptTarget | null = null;
@@ -816,6 +818,32 @@ export class EneUIApp {
     }
   }
 
+  private isTouchDevice(): boolean {
+    if (typeof window === "undefined") return false;
+    return (
+      window.matchMedia?.("(pointer: coarse)").matches ||
+      "ontouchstart" in window ||
+      navigator.maxTouchPoints > 0
+    );
+  }
+
+  private formatPromptForDevice(text: string): string {
+    if (!this.isTouchDevice()) return text;
+    return text.replace(/Press E to\s+/gi, "Tap to ").replace(/Press E/gi, "Tap");
+  }
+
+  private toggleFullscreen(): void {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen();
+      } else {
+        void document.documentElement.requestFullscreen?.();
+      }
+    } catch {
+      this.showToast("Fullscreen is not supported on this browser.");
+    }
+  }
+
   // ------------------------------------------------------------------
   // SCREEN 1: WELCOME
   // ------------------------------------------------------------------
@@ -824,13 +852,20 @@ export class EneUIApp {
     el.className = "ene-welcome";
     el.innerHTML = `
       <div class="ene-welcome-topbar">
-        <div class="ene-badge-pill">🏡 Episode 1 · The Seventh Guest</div>
-        <div style="display:flex; gap:8px;">
-          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-profile">👤 Profile</button>
-          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-sound">
-            ${audioManager.isMusicEnabled() ? "🔊 Music On" : "🔇 Muted"}
+        <div class="ene-badge-pill">
+          <span class="ene-badge-full">🏡 Episode 1 · The Seventh Guest</span>
+          <span class="ene-badge-short">🏡 Ep 1</span>
+        </div>
+        <div class="ene-welcome-topbar-actions">
+          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-profile" aria-label="Profile">
+            <span>👤</span><span class="ene-btn-label"> Profile</span>
           </button>
-          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-settings">⚙️ Settings</button>
+          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-sound" aria-label="Toggle music">
+            <span>${audioManager.isMusicEnabled() ? "🔊" : "🔇"}</span><span class="ene-btn-label"> ${audioManager.isMusicEnabled() ? "Music On" : "Muted"}</span>
+          </button>
+          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-settings" aria-label="Settings">
+            <span>⚙️</span><span class="ene-btn-label"> Settings</span>
+          </button>
         </div>
       </div>
 
@@ -847,7 +882,7 @@ export class EneUIApp {
           <button class="ene-btn ene-btn-sage interactive" id="btn-join">🔑 Join Friends</button>
         </div>
         <div class="ene-welcome-secondary-row">
-          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-solo">🚶 Explore Living Room (Solo)</button>
+          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-solo">🚶 Solo Explore</button>
           <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-howto">❓ How to Play</button>
         </div>
       </div>
@@ -1393,17 +1428,19 @@ export class EneUIApp {
           <button class="ene-btn ene-btn-primary ene-btn-sm interactive" id="hud-mission-btn" style="display:none; min-height:32px; padding:4px 12px;"></button>
           <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-clues-pill" style="min-height:32px; padding:4px 12px;">📖 Story (0/3)</button>
         </div>
-        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
           <div class="ene-hud-pill-group">
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-map-toggle" title="Toggle Villa Map">🗺️ Map</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-fullscreen" title="Fullscreen">⛶</button>
             ${
               isOnline
                 ? `<button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-players" title="Players, Mute & Report">🛡️</button>`
                 : ""
             }
-            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-settings">⚙️</button>
+            <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-settings" title="Settings">⚙️</button>
             <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-leave">Exit</button>
           </div>
-          <div class="ene-minimap" id="hud-minimap" aria-label="Villa mini-map"></div>
+          <div class="ene-minimap" id="hud-minimap" aria-label="Villa mini-map" style="display:${this.minimapExpanded ? "grid" : "none"};"></div>
         </div>
       </div>
 
@@ -1427,6 +1464,7 @@ export class EneUIApp {
         <div class="ene-action-bar interactive">
           <div id="hud-tray-slot"></div>
           <div class="ene-action-buttons">
+            <button class="ene-btn ene-use-btn ene-btn-sm" id="hud-btn-use" style="display:none;">✋ Use</button>
             <button class="ene-btn ene-btn-cream ene-btn-sm" id="hud-btn-quick">💬 Quick</button>
             <button class="ene-btn ene-btn-sage ene-btn-sm" id="hud-btn-emotes">😄 Emotes</button>
           </div>
@@ -1434,6 +1472,18 @@ export class EneUIApp {
       </div>
     `;
 
+    hud.querySelector("#hud-map-toggle")?.addEventListener("click", () => {
+      this.minimapExpanded = !this.minimapExpanded;
+      const mapEl = hud.querySelector("#hud-minimap") as HTMLElement | null;
+      if (mapEl) mapEl.style.display = this.minimapExpanded ? "grid" : "none";
+      if (this.minimapExpanded) this.updateMiniMapDOM();
+    });
+    hud.querySelector("#hud-fullscreen")?.addEventListener("click", () => {
+      this.toggleFullscreen();
+    });
+    hud.querySelector("#hud-btn-use")?.addEventListener("click", () => {
+      this.getVillaScene()?.triggerNearby();
+    });
     hud.querySelector("#hud-players")?.addEventListener("click", () => {
       this.reportTarget = null;
       this.reportStatusMessage = "";
@@ -1907,18 +1957,26 @@ export class EneUIApp {
 
   private updatePromptDOM(): void {
     const btn = this.uiRoot.querySelector("#hud-prompt") as HTMLElement | null;
-    if (!btn) return;
+    const useBtn = this.uiRoot.querySelector("#hud-btn-use") as HTMLElement | null;
     if (this.nearbyTarget) {
-      btn.style.display = "block";
-      btn.textContent = `${this.nearbyTarget.kind === "door" ? "🚪" : "✨"} ${this.nearbyTarget.label} — ${this.nearbyTarget.promptText}`;
+      const promptLabel = this.formatPromptForDevice(this.nearbyTarget.promptText);
+      if (btn) {
+        btn.style.display = "block";
+        btn.textContent = `${this.nearbyTarget.kind === "door" ? "🚪" : "✨"} ${this.nearbyTarget.label} — ${promptLabel}`;
+      }
+      if (useBtn) {
+        useBtn.style.display = "inline-flex";
+        useBtn.textContent = this.nearbyTarget.kind === "door" ? "🚪 Enter" : "✋ Use";
+      }
     } else {
-      btn.style.display = "none";
+      if (btn) btn.style.display = "none";
+      if (useBtn) useBtn.style.display = "none";
     }
   }
 
   private attachJoystickHandlers(zone: HTMLElement, knob: HTMLElement): void {
     let activeId: number | null = null;
-    const maxR = 32;
+    const maxR = 30;
 
     const update = (clientX: number, clientY: number) => {
       const rect = zone.getBoundingClientRect();
@@ -1937,12 +1995,14 @@ export class EneUIApp {
 
     const reset = () => {
       activeId = null;
+      zone.classList.remove("active");
       knob.style.transform = "translate(0px, 0px)";
       this.getVillaScene()?.setTouchVector(0, 0);
     };
 
     zone.addEventListener("pointerdown", (e) => {
       activeId = e.pointerId;
+      zone.classList.add("active");
       zone.setPointerCapture(e.pointerId);
       update(e.clientX, e.clientY);
     });

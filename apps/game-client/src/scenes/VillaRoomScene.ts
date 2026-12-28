@@ -135,6 +135,8 @@ export class VillaRoomScene extends Phaser.Scene {
   private robotProgress = 0;
 
   private touchVector = { dx: 0, dy: 0 };
+  private tapTarget: { x: number; y: number } | null = null;
+  private tapMarker!: Phaser.GameObjects.Arc;
   private elapsed = 0;
   private lastInputSentAt = 0;
   private lastSentDx = 0;
@@ -179,8 +181,30 @@ export class VillaRoomScene extends Phaser.Scene {
     this.roomBgImage = this.add.image(W / 2, H / 2, this.ensureRoomTexture(this.currentRoomId)).setDepth(0);
     this.ambientLayer = this.add.container(0, 0).setDepth(2);
     this.highlightRing = this.add.graphics().setDepth(4);
+    this.tapMarker = this.add
+      .circle(0, 0, 14, 0xffe69c, 0.45)
+      .setDepth(4)
+      .setVisible(false);
+    this.tapMarker.setStrokeStyle(2.5, 0xdf6442, 0.85);
     this.outageOverlay = this.add.graphics().setDepth(500);
     this.rebuildAmbientProps();
+
+    // Tap-to-walk on floor for effortless one-handed mobile play
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (this.isTypingInInput() || this.isTransitioning) return;
+      const worldX = pointer.worldX;
+      const worldY = pointer.worldY;
+      const bounds = ROOM_LAYOUTS[this.currentRoomId].walkBounds;
+      if (
+        worldX >= bounds.x &&
+        worldX <= bounds.x + bounds.width &&
+        worldY >= bounds.y &&
+        worldY <= bounds.y + bounds.height
+      ) {
+        this.tapTarget = { x: worldX, y: worldY };
+        this.tapMarker.setPosition(worldX, worldY).setVisible(true).setScale(1);
+      }
+    });
 
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.keys = {
@@ -248,6 +272,10 @@ export class VillaRoomScene extends Phaser.Scene {
   setTouchVector(dx: number, dy: number): void {
     this.touchVector.dx = Math.max(-1, Math.min(1, dx));
     this.touchVector.dy = Math.max(-1, Math.min(1, dy));
+    if (Math.hypot(dx, dy) > 0.1) {
+      this.tapTarget = null;
+      if (this.tapMarker) this.tapMarker.setVisible(false);
+    }
   }
 
   setSurpriseEvent(event: SurpriseEventSnapshot | null): void {
@@ -333,6 +361,8 @@ export class VillaRoomScene extends Phaser.Scene {
     this.isTransitioning = true;
     this.doorCooldownUntil = Date.now() + 1250;
     this.soloSeatedId = "";
+    this.tapTarget = null;
+    if (this.tapMarker) this.tapMarker.setVisible(false);
     this.nearbyTarget = null;
     this.initData.callbacks.onNearbyChange(null);
 
@@ -489,23 +519,45 @@ export class VillaRoomScene extends Phaser.Scene {
 
     this.updateAmbientProps(dt);
 
-    // Read movement input
+    // Read movement input (keyboard / virtual joystick cancel tap-to-walk)
     let dx = this.touchVector.dx;
     let dy = this.touchVector.dy;
+    let manualInput = Math.hypot(dx, dy) > 0.08;
     if (!this.isTypingInInput() && !this.isTransitioning) {
-      if (this.cursors.left.isDown || this.keys.a.isDown) dx -= 1;
-      if (this.cursors.right.isDown || this.keys.d.isDown) dx += 1;
-      if (this.cursors.up.isDown || this.keys.w.isDown) dy -= 1;
-      if (this.cursors.down.isDown || this.keys.s.isDown) dy += 1;
+      if (this.cursors.left.isDown || this.keys.a.isDown) { dx -= 1; manualInput = true; }
+      if (this.cursors.right.isDown || this.keys.d.isDown) { dx += 1; manualInput = true; }
+      if (this.cursors.up.isDown || this.keys.w.isDown) { dy -= 1; manualInput = true; }
+      if (this.cursors.down.isDown || this.keys.s.isDown) { dy += 1; manualInput = true; }
     }
+
+    const layout = ROOM_LAYOUTS[this.currentRoomId];
+    const local = this.entities.get(this.initData.localSessionId);
+
+    if (manualInput) {
+      this.tapTarget = null;
+      if (this.tapMarker) this.tapMarker.setVisible(false);
+    } else if (this.tapTarget && local && !this.isTransitioning) {
+      const tx = this.tapTarget.x - local.x;
+      const ty = this.tapTarget.y - local.y;
+      const dist = Math.hypot(tx, ty);
+      if (dist <= 16) {
+        this.tapTarget = null;
+        if (this.tapMarker) this.tapMarker.setVisible(false);
+      } else {
+        dx = tx / dist;
+        dy = ty / dist;
+        if (this.tapMarker) {
+          this.tapMarker.setScale(0.8 + Math.sin(this.elapsed * 9) * 0.18);
+        }
+      }
+    }
+
     const mag = Math.hypot(dx, dy);
     if (mag > 1) {
       dx /= mag;
       dy /= mag;
     }
 
-    const layout = ROOM_LAYOUTS[this.currentRoomId];
-    const local = this.entities.get(this.initData.localSessionId);
     const now = Date.now();
 
     if (local && !this.isTransitioning) {

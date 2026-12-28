@@ -53,10 +53,10 @@ export class WelcomeScene extends Phaser.Scene {
       anim: "wave" | "idle" | "dance";
       offset: number;
     }> = [
-      { id: "fox", x: 356, y: 556, facing: "right", anim: "wave", offset: 0.2 },
-      { id: "panda", x: 472, y: 564, facing: "right", anim: "idle", offset: 1.4 },
-      { id: "rabbit", x: 806, y: 564, facing: "left", anim: "dance", offset: 2.1 },
-      { id: "cat", x: 924, y: 556, facing: "left", anim: "wave", offset: 3.3 },
+      { id: "fox", x: 430, y: 518, facing: "right", anim: "wave", offset: 0.2 },
+      { id: "panda", x: 525, y: 528, facing: "right", anim: "idle", offset: 1.4 },
+      { id: "rabbit", x: 755, y: 528, facing: "left", anim: "dance", offset: 2.1 },
+      { id: "cat", x: 850, y: 518, facing: "left", anim: "wave", offset: 3.3 },
     ];
 
     this.guests = lineup.map((item, idx) => {
@@ -112,7 +112,17 @@ export class WelcomeScene extends Phaser.Scene {
       });
     }
 
+    // Slightly frame camera upward on portrait phones so house + characters stay cleanly above bottom dock
+    const applyPortraitFraming = () => {
+      const isPortrait = window.innerHeight > window.innerWidth;
+      this.cameras.main.centerOn(W / 2, isPortrait ? H / 2 + 12 : H / 2);
+      this.cameras.main.setZoom(isPortrait ? 0.9 : 1);
+    };
+    applyPortraitFraming();
+    this.scale.on("resize", applyPortraitFraming);
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off("resize", applyPortraitFraming);
       this.guests.forEach((g) => {
         if (this.textures.exists(g.textureKey)) {
           this.textures.remove(g.textureKey);

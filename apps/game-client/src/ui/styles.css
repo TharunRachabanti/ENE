@@ -9,6 +9,7 @@ body,
   margin: 0;
   padding: 0;
   width: 100%;
+  height: 100dvh;
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
@@ -157,8 +158,9 @@ body,
   box-shadow: var(--ene-shadow-lg);
   padding: 26px 28px;
   width: min(100%, 560px);
-  max-height: 92vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   backdrop-filter: blur(12px);
 }
 
@@ -1359,35 +1361,186 @@ body,
   text-shadow: 0 8px 0 var(--ene-coral-shadow), 0 18px 40px rgba(0, 0, 0, 0.5);
 }
 
-/* Touch joystick for mobile */
+/* Touch joystick for mobile (ergonomic lower-left thumb zone, semi-transparent when idle) */
 .ene-joystick {
   position: absolute;
-  bottom: 118px;
-  left: 18px;
-  width: 98px;
-  height: 98px;
+  bottom: max(58px, calc(var(--safe-bottom) + 50px));
+  left: max(16px, calc(var(--safe-left) + 12px));
+  width: 90px;
+  height: 90px;
   border-radius: 50%;
-  background: rgba(58, 38, 26, 0.28);
-  border: 2.5px solid rgba(255, 248, 236, 0.55);
+  background: rgba(58, 38, 26, 0.22);
+  border: 2px solid rgba(255, 248, 236, 0.44);
   touch-action: none;
   display: none;
   align-items: center;
   justify-content: center;
+  opacity: 0.6;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.ene-joystick.active {
+  opacity: 1;
+  background: rgba(58, 38, 26, 0.42);
+  border-color: rgba(246, 193, 91, 0.92);
 }
 
 .ene-joystick-knob {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: rgba(255, 248, 236, 0.88);
+  background: rgba(255, 248, 236, 0.9);
   border: 2px solid var(--ene-oak-dark);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
   pointer-events: none;
 }
 
+/* Floating thumb-friendly Interact / Use button */
+.ene-use-btn {
+  background: linear-gradient(180deg, #ffca5c, #efa02f);
+  color: var(--ene-walnut);
+  border: 2.5px solid #fff7df;
+  box-shadow: 0 4px 0 #9f6012, 0 8px 18px rgba(36, 20, 8, 0.35);
+  animation: enePulseUse 1.4s ease-in-out infinite;
+}
+
+@keyframes enePulseUse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.ene-badge-short {
+  display: none;
+}
+
+.ene-welcome-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 @media (hover: none) and (pointer: coarse) {
   .ene-joystick {
     display: flex;
+  }
+}
+
+/* Mobile Portrait Welcome Polish */
+@media (max-width: 640px) {
+  .ene-welcome {
+    padding: max(12px, var(--safe-top)) max(12px, var(--safe-right)) max(14px, var(--safe-bottom))
+      max(12px, var(--safe-left));
+  }
+  .ene-badge-full {
+    display: none;
+  }
+  .ene-badge-short {
+    display: inline;
+  }
+  .ene-badge-pill {
+    padding: 5px 11px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+  .ene-welcome-topbar-actions {
+    gap: 6px;
+  }
+  .ene-welcome-topbar-actions .ene-btn {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    flex: 0 0 38px;
+    font-size: 1.05rem;
+  }
+  .ene-welcome-topbar-actions .ene-btn-label {
+    display: none;
+  }
+  .ene-logo-wordmark {
+    font-size: clamp(3.3rem, 16vw, 4.5rem);
+  }
+  .ene-logo-tagline {
+    font-size: 0.84rem;
+    padding: 4px 12px;
+    max-width: 90vw;
+  }
+  .ene-welcome-actions {
+    width: 100%;
+    padding: 10px 10px;
+    gap: 8px;
+  }
+  .ene-welcome-primary-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ene-welcome-primary-row .ene-btn {
+    padding: 11px 10px;
+    font-size: 0.92rem;
+    min-height: 44px;
+  }
+  .ene-welcome-secondary-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .ene-welcome-secondary-row .ene-btn {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    min-height: 36px;
+  }
+}
+
+/* Compact Mobile Landscape HUD & Smooth Modal Scrolling */
+@media (max-height: 520px), (max-width: 820px) {
+  .ene-hud {
+    padding: max(6px, var(--safe-top)) max(8px, var(--safe-right)) max(8px, var(--safe-bottom))
+      max(8px, var(--safe-left));
+  }
+  .ene-hud-pill-group {
+    gap: 5px;
+  }
+  .ene-hud-pill {
+    padding: 4px 9px;
+    font-size: 0.7rem;
+    gap: 5px;
+  }
+  .ene-hud-top .ene-btn-sm {
+    padding: 4px 9px;
+    font-size: 0.72rem;
+    min-height: 30px;
+  }
+  .ene-hud-bottom .ene-btn-sm {
+    padding: 6px 11px;
+    font-size: 0.78rem;
+    min-height: 34px;
+  }
+  .ene-prompt-banner {
+    bottom: max(52px, calc(var(--safe-bottom) + 44px));
+    padding: 6px 14px;
+    font-size: 0.78rem;
+  }
+  .ene-mission-layer {
+    padding: 40px 10px 56px 10px;
+  }
+  .ene-mission-card {
+    padding: 12px 14px;
+    max-height: calc(100dvh - 96px);
+  }
+  .ene-chat-panel {
+    width: min(260px, 50vw);
+    max-height: 150px;
+  }
+  .ene-chat-log {
+    max-height: 56px;
   }
 }
 
@@ -1405,6 +1558,7 @@ body,
     max-height: 70px;
   }
   .ene-card {
-    padding: 18px 18px;
+    padding: 16px 16px;
+    max-height: 92dvh;
   }
 }
