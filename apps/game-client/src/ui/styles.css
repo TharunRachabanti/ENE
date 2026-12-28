@@ -1073,6 +1073,96 @@ body,
   }
 }
 
+/* ==================================================================
+   PHASE 4: SIX KEYS OF TIME FINALE & BRANCHING CHOICE
+   ================================================================== */
+.ene-keys-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ene-key-station {
+  background: #fff;
+  border: 2px solid var(--ene-border);
+  border-radius: var(--ene-radius-md);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ene-key-station.mine {
+  border-color: var(--ene-coral);
+  background: #fff5ec;
+}
+
+.ene-key-station.active {
+  border-color: var(--ene-sage);
+  background: #ecfaf3;
+}
+
+.ene-key-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.ene-symbol-btn {
+  appearance: none;
+  background: #fffdf8;
+  border: 2px solid var(--ene-border);
+  border-radius: 9px;
+  padding: 4px 2px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.95rem;
+  color: var(--ene-walnut);
+}
+
+.ene-symbol-btn small {
+  font-size: 0.56rem;
+  font-weight: 800;
+}
+
+.ene-symbol-btn:hover {
+  background: var(--ene-amber-soft);
+}
+
+.ene-choice-card {
+  appearance: none;
+  background: #fff;
+  border: 3px solid var(--ene-border);
+  border-radius: var(--ene-radius-lg);
+  padding: 16px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ene-font-display);
+  color: var(--ene-walnut);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.ene-choice-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--ene-coral);
+}
+
+.ene-choice-card.selected {
+  border-color: var(--ene-sage);
+  background: #f0faf5;
+}
+
+@media (max-width: 720px) {
+  .ene-keys-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .ene-chat-log {
   max-height: 112px;
   overflow-y: auto;

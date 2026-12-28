@@ -61,3 +61,9 @@ Both `VillaRoom` (server-authoritative physics, door validation & interactions) 
 - **Role Assignment**: Automatic per-room role distribution (`solo_all` for 1-player testing, `recipe_reader`/`ingredient_collector` for Kitchen, `detective` for Bedroom, `artist`/`guesser` for Garden).
 - **Server-Side Authority**: All ingredient checks, mid-game step swaps, photo hotspot discoveries, fuzzy guess matching (`isGuessMatch`), Shadow Match answers, 1-second timers, clue unlocks (`unlockedCluesJson`), and living garden prop spawns (`gardenPropsJson`) are validated exclusively on the server.
 - **Private Artist Prompt**: Drawing target prompts are sent directly to assigned `artist` / `solo_all` clients via `mission_secret` and never leaked in public room state.
+
+## Phase 4: Story Episode 1, Surprise Events & Grand Finale
+- **Episode Flow**: `lobby` → `intro` (skippable) → `exploring` (3 concurrent missions + cross-team clue broadcasts) → `finale` (`chest_reveal` → `six_keys` circular relay → `vote`) → `final_results` (future-selves ending + downloadable PNG Group Memory Card + `episode_play_again` reset).
+- **Surprise Event Non-Interruption Guard**: `canTriggerSurpriseEvent()` blocks random events whenever any mini-game is `active` or during `six_keys` / `vote`. Active effects automatically expire and clear (`surpriseEventJson = "null"`).
+- **Circular Relay Privacy**: Each player's `Six Keys of Time` instruction is sent privately via `finale_clues` so nobody holds their own station's answer in multiplayer (and 1-player solo testing displays all 6).
+- **Fair Achievements**: `computeSessionAchievements()` spreads awards across all 7 categories (`Master Chef`, `Detective`, `Artist`, `Team Hero`, `Laughing Legend`, `Explorer`, `Best Communicator`) using fewest-awards tie-breaking so every active friend is recognized.

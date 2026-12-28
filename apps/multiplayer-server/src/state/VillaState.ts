@@ -71,6 +71,8 @@ export const VillaState = schema(
     musicPlaying: t.boolean().default(false),
     unlockedCluesJson: t.string().default("[]"),
     gardenPropsJson: t.string().default("[]"),
+    surpriseEventJson: t.string().default("null"),
+    finaleJson: t.string().default("{}"),
     players: t.map(PlayerState),
     missions: t.map(MissionState),
   },

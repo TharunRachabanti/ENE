@@ -376,6 +376,97 @@ export interface GardenLivingProp {
   y: number;
 }
 
+// ------------------------------------------------------------------
+// Phase 4: Story Episode 1 ("The Seventh Guest"), Surprise Events & Finale
+// ------------------------------------------------------------------
+export type SurpriseEventId =
+  | "power_outage"
+  | "mystery_phone"
+  | "robot_visitor"
+  | "random_dance"
+  | "silly_transform";
+
+export interface SurpriseEventSnapshot {
+  id: SurpriseEventId;
+  title: string;
+  message: string;
+  symbol: string;
+  endsAt: number;
+}
+
+export type KeySymbol = "moon" | "star" | "diamond" | "flower" | "lightning" | "sun";
+
+export type EndingChoice = "take_treasure" | "open_tomorrow";
+
+export type AchievementId =
+  | "master_chef"
+  | "detective"
+  | "artist"
+  | "team_hero"
+  | "laughing_legend"
+  | "explorer"
+  | "best_communicator";
+
+export interface AchievementAward {
+  id: AchievementId;
+  title: string;
+  symbol: string;
+  description: string;
+  winnerSessionId: string;
+  winnerName: string;
+}
+
+export type EpisodeStage =
+  | "lobby"
+  | "intro"
+  | "exploring"
+  | "finale_intro"
+  | "finale_keys"
+  | "final_vote"
+  | "final_results";
+
+export interface KeyStationSnapshot {
+  index: number;
+  ownerSessionId: string;
+  ownerName: string;
+  activated: boolean;
+  selectedSymbol: KeySymbol | "";
+}
+
+export interface FinaleStateSnapshot {
+  stage: "idle" | "chest_reveal" | "six_keys" | "vote" | "results";
+  timerSeconds: number;
+  stations: KeyStationSnapshot[];
+  feedbackText: string;
+  mistakes: number;
+  votes: Record<string, EndingChoice>;
+  winningEnding: EndingChoice | "";
+  achievements: AchievementAward[];
+  completedAt: number;
+}
+
+export interface CrossTeamClueInfo {
+  clueId: string;
+  sourceMissionId: MissionId;
+  title: string;
+  summary: string;
+  targetMissionId: MissionId;
+  crossTeamHint: string;
+}
+
+export interface PlayerActivityStats {
+  sessionId: string;
+  displayName: string;
+  roomsVisited: string[];
+  chatCount: number;
+  emoteCount: number;
+  laughCount: number;
+  kitchenScore: number;
+  bedroomScore: number;
+  gardenScore: number;
+  finaleScore: number;
+}
+
 export interface RoomLookupResponse {
   exists: boolean;
   roomId?: string;

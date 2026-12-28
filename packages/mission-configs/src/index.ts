@@ -28,6 +28,17 @@ export {
   isGuessMatch,
 } from "./missions.js";
 
+export {
+  ACHIEVEMENT_DEFS,
+  CROSS_TEAM_INTEL,
+  EPISODE_ENDINGS,
+  EPISODE_INTRO_SLIDES,
+  FINALE_EMPTY_CHEST_MESSAGE,
+  SIX_KEY_SYMBOLS,
+  SURPRISE_EVENTS,
+  type SurpriseEventDefinition,
+} from "./story.js";
+
 export const CHARACTERS: CharacterDefinition[] = [
   {
     id: "fox",

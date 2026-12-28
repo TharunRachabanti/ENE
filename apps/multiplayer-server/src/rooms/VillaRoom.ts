@@ -2,29 +2,47 @@ import { randomUUID } from "node:crypto";
 import { CloseCode, Room, type Client } from "colyseus";
 import {
   EMOTE_BY_ID,
+  FINALE_EMPTY_CHEST_MESSAGE,
   LIVING_ROOM_LAYOUT,
   MISSION_DEFINITIONS,
   QUICK_MESSAGE_BY_ID,
   ROOM_LAYOUTS,
+  SIX_KEY_SYMBOLS,
 } from "@ene/mission-configs";
 import {
   ENE_CONSTANTS,
   type ChatMessagePayload,
   type ChatSendMessage,
   type EmoteMessage,
+  type EndingChoice,
   type EnterDoorMessage,
   type GardenLivingProp,
   type InteractMessage,
+  type KeySymbol,
   type MissionActionMessage,
   type MissionBriefingMessage,
   type MissionDrawStrokeMessage,
   type MissionId,
   type MissionStartMessage,
   type MoveInputMessage,
+  type PlayerActivityStats,
   type RoomTransitionEvent,
   type SelectProfileMessage,
+  type SurpriseEventSnapshot,
   type VillaRoomId,
 } from "@ene/shared-types";
+import {
+  applyKeySelection,
+  buildRelayCluesByPlayer,
+  canTriggerSurpriseEvent,
+  castFinalVote,
+  computeSessionAchievements,
+  createIdleFinaleRecord,
+  getCrossTeamHintForClue,
+  pickNextSurpriseEvent,
+  startSixKeysFinale,
+  type RuntimeFinaleRecord,
+} from "../story/storyEngine.js";
 import {
   SlidingWindowRateLimiter,
   distance,
@@ -105,6 +123,11 @@ export class VillaRoom extends Room<{ state: VillaState }> {
   private readonly runtimeMissions = new Map<MissionId, RuntimeMissionRecord>();
   private readonly unlockedClues = new Set<string>();
   private readonly gardenProps: GardenLivingProp[] = [];
+  private readonly activityStats = new Map<string, PlayerActivityStats>();
+  private finaleRecord: RuntimeFinaleRecord = createIdleFinaleRecord();
+  private activeSurprise: SurpriseEventSnapshot | null = null;
+  private lastSurpriseId = "";
+  private nextSurpriseAt = Date.now() + 42_000;
   private missionTickTimer: ReturnType<typeof setInterval> | null = null;
   private readonly lastDtTick = 1000 / 20; // 20 Hz simulation tick
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
@@ -171,6 +194,36 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     this.onMessage("mission_dismiss_results", (client, msg: MissionBriefingMessage) => {
       this.handleMissionDismissResults(client, msg);
     });
+    this.onMessage("intro_skip", () => {
+      if (this.state.phase === "intro") {
+        this.state.phase = "exploring";
+        this.nextSurpriseAt = Date.now() + 38_000;
+        this.broadcastSystemMessage(
+          "Explore all 5 rooms! Complete the Kitchen, Bedroom & Garden challenges to unlock the Mystery Room chest."
+        );
+      }
+    });
+    this.onMessage("finale_open_chest", () => {
+      this.handleOpenMysteryChest();
+    });
+    this.onMessage("finale_start_keys", () => {
+      this.handleStartSixKeys();
+    });
+    this.onMessage("finale_select_key", (client, msg: { stationIndex: number; symbol: KeySymbol }) => {
+      this.handleSelectKey(client, msg);
+    });
+    this.onMessage("finale_vote", (client, msg: { choice: EndingChoice }) => {
+      this.handleFinalVote(client, msg);
+    });
+    this.onMessage("episode_play_again", (client) => {
+      if (this.state.ownerSessionId !== client.sessionId) return;
+      this.resetEpisodeForReplay();
+    });
+    this.onMessage("trigger_surprise_event", (_client, msg?: { index?: number }) => {
+      this.tryFireSurpriseEvent(true, msg?.index);
+    });
+
+    this.state.finaleJson = JSON.stringify(this.finaleRecord.snapshot);
 
     // Initialize all 3 cooperative villa missions cleanly in idle state
     (Object.keys(MISSION_DEFINITIONS) as MissionId[]).forEach((id) => {
@@ -232,6 +285,18 @@ export class VillaRoom extends Room<{ state: VillaState }> {
 
     this.state.players.set(client.sessionId, player);
     this.playerInputs.set(client.sessionId, { dx: 0, dy: 0, lastMoveAt: Date.now() });
+    this.activityStats.set(client.sessionId, {
+      sessionId: client.sessionId,
+      displayName: player.displayName,
+      roomsVisited: ["living_room"],
+      chatCount: 0,
+      emoteCount: 0,
+      laughCount: 0,
+      kitchenScore: 0,
+      bedroomScore: 0,
+      gardenScore: 0,
+      finaleScore: 0,
+    });
 
     // Send recent chat history to joining player
     client.send("chat_history", this.chatHistory);
@@ -372,8 +437,8 @@ export class VillaRoom extends Room<{ state: VillaState }> {
       this.state.countdownRemaining = Math.max(0, this.state.countdownRemaining - 1);
       if (this.state.countdownRemaining <= 0) {
         this.clearCountdown();
-        this.state.phase = "exploring";
-        this.broadcastSystemMessage("Welcome to the Living Room! Use WASD/Arrows or joystick to move.");
+        this.state.phase = "intro";
+        this.broadcastSystemMessage("Episode 1: The Seventh Guest begins!");
         this.updateRegistry();
       }
     }, 1000);
@@ -456,6 +521,8 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     if (this.chatHistory.length > 50) {
       this.chatHistory.shift();
     }
+    const stat = this.activityStats.get(client.sessionId);
+    if (stat) stat.chatCount += 1;
     this.broadcast("chat_message", payload);
   }
 
@@ -468,6 +535,11 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     player.activeEmote = def.id;
     player.emoteUntil = Date.now() + def.durationMs;
     player.anim = player.seatedAtId ? "sit" : def.animation;
+    const stat = this.activityStats.get(client.sessionId);
+    if (stat) {
+      stat.emoteCount += 1;
+      if (def.id === "laugh") stat.laughCount += 1;
+    }
     this.broadcast("player_emote", { sessionId: client.sessionId, emoteId: def.id });
   }
 
@@ -513,6 +585,11 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     player.vy = 0;
     player.seatedAtId = "";
     player.anim = "idle";
+
+    const stat = this.activityStats.get(client.sessionId);
+    if (stat && !stat.roomsVisited.includes(door.targetRoom)) {
+      stat.roomsVisited.push(door.targetRoom);
+    }
 
     const evt: RoomTransitionEvent = {
       sessionId: client.sessionId,
@@ -618,6 +695,17 @@ export class VillaRoom extends Room<{ state: VillaState }> {
         roomId: currentRoomId,
         feedback: "Opening Garden Mission: The Garden of Living Drawings!",
       });
+    } else if (obj.id === "mystery_chest") {
+      if (this.unlockedClues.size >= 3) {
+        this.handleOpenMysteryChest();
+      } else {
+        this.broadcast("interaction_event", {
+          sessionId: client.sessionId,
+          objectId: obj.id,
+          roomId: currentRoomId,
+          feedback: `You have discovered ${this.unlockedClues.size} of 3 clues. ${3 - this.unlockedClues.size} more remain hidden in the villa!`,
+        });
+      }
     } else if (obj.action === "phone") {
       this.broadcast("interaction_event", {
         sessionId: client.sessionId,
@@ -768,8 +856,29 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     );
 
     if (outcome.clueUnlocked) {
+      const wasNew = !this.unlockedClues.has(outcome.clueUnlocked.id);
       this.unlockedClues.add(outcome.clueUnlocked.id);
       this.state.unlockedCluesJson = JSON.stringify(Array.from(this.unlockedClues));
+
+      if (wasNew) {
+        const crossHint = getCrossTeamHintForClue(outcome.clueUnlocked.id);
+        if (crossHint) {
+          this.broadcastSystemMessage(`📖 Clue Shared! ${crossHint}`);
+        }
+        if (this.unlockedClues.size >= 3) {
+          this.broadcastSystemMessage(
+            "✨ All 3 clues discovered! Everyone reunite in the Mystery Room to open the treasure chest!"
+          );
+        }
+      }
+    }
+
+    // Track per-player mission contribution scores for fair achievements
+    const stat = this.activityStats.get(client.sessionId);
+    if (stat && outcome.events.some((e) => e.kind === "correct" || e.kind === "complete")) {
+      if (msg.missionId === "kitchen_impossible_dinner") stat.kitchenScore += 1;
+      if (msg.missionId === "bedroom_phantom_photo") stat.bedroomScore += 1;
+      if (msg.missionId === "garden_living_drawings") stat.gardenScore += 1;
     }
     if (outcome.spawnedProp) {
       this.gardenProps.push(outcome.spawnedProp);
@@ -853,14 +962,194 @@ export class VillaRoom extends Room<{ state: VillaState }> {
   }
 
   private tickMissions(): void {
+    const now = Date.now();
+    let anyActive = false;
+
     for (const record of this.runtimeMissions.values()) {
       if (record.snapshot.status !== "active") continue;
+      anyActive = true;
       const events = tickMissionSecond(record);
       this.syncMissionToState(record);
       for (const evt of events) {
         this.broadcast("mission_event", evt);
       }
     }
+
+    // Tick Six Keys finale timer (5 min countdown)
+    if (this.finaleRecord.snapshot.stage === "six_keys") {
+      this.finaleRecord.snapshot.timerSeconds = Math.max(
+        0,
+        this.finaleRecord.snapshot.timerSeconds - 1
+      );
+      if (this.finaleRecord.snapshot.timerSeconds <= 0) {
+        // Gentle assisted reset rather than hard lock!
+        this.finaleRecord.snapshot.timerSeconds = 300;
+        this.finaleRecord.snapshot.feedbackText =
+          "Time loop! The clock rewound gently — give the Six Keys another shot!";
+      }
+      this.syncFinaleToState();
+    }
+
+    // Clear expired surprise events cleanly
+    if (this.activeSurprise && now >= this.activeSurprise.endsAt) {
+      this.activeSurprise = null;
+      this.state.surpriseEventJson = "null";
+    }
+
+    // Trigger occasional surprise events ONLY during free-roam exploration (never mid-puzzle!)
+    if (!this.activeSurprise && now >= this.nextSurpriseAt) {
+      this.tryFireSurpriseEvent(false);
+    }
+    void anyActive;
+  }
+
+  private tryFireSurpriseEvent(manual: boolean, forcedIndex?: number): void {
+    const anyMissionActive = Array.from(this.runtimeMissions.values()).some(
+      (r) => r.snapshot.status === "active"
+    );
+    if (!canTriggerSurpriseEvent(this.state.phase, anyMissionActive, this.finaleRecord.snapshot.stage)) {
+      if (!manual) this.nextSurpriseAt = Date.now() + 18_000;
+      return;
+    }
+
+    const evt = pickNextSurpriseEvent(this.lastSurpriseId, Date.now(), forcedIndex);
+    this.lastSurpriseId = evt.id;
+    this.activeSurprise = evt;
+    this.nextSurpriseAt = Date.now() + 55_000;
+    this.state.surpriseEventJson = JSON.stringify(evt);
+    this.broadcast("surprise_event", evt);
+    this.broadcastSystemMessage(`${evt.symbol} ${evt.title} — ${evt.message}`);
+
+    if (evt.id === "random_dance") {
+      for (const p of this.state.players.values()) {
+        if (p.isConnected && !p.seatedAtId) {
+          p.activeEmote = "dance";
+          p.emoteUntil = Date.now() + 3600;
+          p.anim = "dance";
+        }
+      }
+    }
+  }
+
+  private handleOpenMysteryChest(): void {
+    if (this.unlockedClues.size < 3) return;
+    if (this.finaleRecord.snapshot.stage === "idle") {
+      this.finaleRecord.snapshot.stage = "chest_reveal";
+      this.finaleRecord.snapshot.feedbackText = FINALE_EMPTY_CHEST_MESSAGE;
+      this.state.phase = "finale";
+      this.syncFinaleToState();
+      this.broadcastSystemMessage(`📦 ${FINALE_EMPTY_CHEST_MESSAGE}`);
+    }
+  }
+
+  private handleStartSixKeys(): void {
+    if (this.unlockedClues.size < 3) return;
+    const connected = Array.from(this.state.players.values())
+      .filter((p: PlayerState) => p.isConnected)
+      .map((p: PlayerState) => ({ sessionId: p.sessionId, displayName: p.displayName }));
+    this.finaleRecord = startSixKeysFinale(connected);
+    this.state.phase = "finale";
+    this.syncFinaleToState();
+
+    // Send private circular relay instructions to each player
+    const cluesByPlayer = buildRelayCluesByPlayer(this.finaleRecord, connected);
+    for (const c of this.clients) {
+      c.send("finale_clues", { clues: cluesByPlayer[c.sessionId] ?? [] });
+    }
+    this.broadcastSystemMessage("🔑 The Six Keys of Time challenge has begun! Share your relay clue!");
+  }
+
+  private handleSelectKey(
+    client: Client,
+    msg: { stationIndex: number; symbol: KeySymbol }
+  ): void {
+    if (!msg || typeof msg.stationIndex !== "number") return;
+    if (!SIX_KEY_SYMBOLS.some((s) => s.id === msg.symbol)) return;
+    const player = this.state.players.get(client.sessionId);
+    if (!player) return;
+
+    const outcome = applyKeySelection(
+      this.finaleRecord,
+      client.sessionId,
+      msg.stationIndex,
+      msg.symbol,
+      player.displayName
+    );
+    if (outcome.activated) {
+      const stat = this.activityStats.get(client.sessionId);
+      if (stat) stat.finaleScore += 1;
+    }
+    this.syncFinaleToState();
+    this.broadcast("interaction_event", {
+      sessionId: client.sessionId,
+      objectId: "mystery_chest",
+      roomId: "mystery_room",
+      feedback: outcome.message,
+    });
+  }
+
+  private handleFinalVote(client: Client, msg: { choice: EndingChoice }): void {
+    if (!msg || (msg.choice !== "take_treasure" && msg.choice !== "open_tomorrow")) return;
+    const connectedCount = Array.from(this.state.players.values()).filter(
+      (p: PlayerState) => p.isConnected
+    ).length;
+    const result = castFinalVote(
+      this.finaleRecord,
+      client.sessionId,
+      msg.choice,
+      connectedCount
+    );
+    if (result.allVoted) {
+      const statsList = Array.from(this.activityStats.values());
+      this.finaleRecord.snapshot.achievements = computeSessionAchievements(statsList);
+      this.state.phase = "final_results";
+    }
+    this.syncFinaleToState();
+  }
+
+  private resetEpisodeForReplay(): void {
+    this.unlockedClues.clear();
+    this.gardenProps.length = 0;
+    this.activeSurprise = null;
+    this.state.unlockedCluesJson = "[]";
+    this.state.gardenPropsJson = "[]";
+    this.state.surpriseEventJson = "null";
+    this.finaleRecord = createIdleFinaleRecord();
+    this.syncFinaleToState();
+
+    (Object.keys(MISSION_DEFINITIONS) as MissionId[]).forEach((id) => {
+      const rec = createIdleMissionRecord(id);
+      this.runtimeMissions.set(id, rec);
+      this.syncMissionToState(rec);
+    });
+
+    for (const [sid, p] of this.state.players.entries()) {
+      p.currentRoom = "living_room";
+      const sp = LIVING_ROOM_LAYOUT.spawnPoints[0];
+      p.x = sp.x;
+      p.y = sp.y;
+      p.seatedAtId = "";
+      p.anim = "idle";
+      this.activityStats.set(sid, {
+        sessionId: sid,
+        displayName: p.displayName,
+        roomsVisited: ["living_room"],
+        chatCount: 0,
+        emoteCount: 0,
+        laughCount: 0,
+        kitchenScore: 0,
+        bedroomScore: 0,
+        gardenScore: 0,
+        finaleScore: 0,
+      });
+    }
+
+    this.state.phase = "intro";
+    this.broadcastSystemMessage("🔄 Starting a fresh randomized run of The Seventh Guest!");
+  }
+
+  private syncFinaleToState(): void {
+    this.state.finaleJson = JSON.stringify(this.finaleRecord.snapshot);
   }
 
   private syncMissionToState(record: RuntimeMissionRecord): void {

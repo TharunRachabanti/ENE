@@ -11,6 +11,7 @@ import {
   type InteractableObject,
   type OutfitId,
   type PlayerSnapshot,
+  type SurpriseEventSnapshot,
   type VillaRoomId,
 } from "@ene/shared-types";
 import { distance, resolvePosition } from "@ene/utilities";
@@ -128,6 +129,10 @@ export class VillaRoomScene extends Phaser.Scene {
   private mysteryMotes: Array<{ dot: Phaser.GameObjects.Arc; bx: number; by: number; phase: number }> = [];
   private gardenProps: GardenLivingProp[] = [];
   private gardenPropSprites: Phaser.GameObjects.Container[] = [];
+  private activeSurprise: SurpriseEventSnapshot | null = null;
+  private outageOverlay!: Phaser.GameObjects.Graphics;
+  private robotNpc: Phaser.GameObjects.Container | null = null;
+  private robotProgress = 0;
 
   private touchVector = { dx: 0, dy: 0 };
   private elapsed = 0;
@@ -174,6 +179,7 @@ export class VillaRoomScene extends Phaser.Scene {
     this.roomBgImage = this.add.image(W / 2, H / 2, this.ensureRoomTexture(this.currentRoomId)).setDepth(0);
     this.ambientLayer = this.add.container(0, 0).setDepth(2);
     this.highlightRing = this.add.graphics().setDepth(4);
+    this.outageOverlay = this.add.graphics().setDepth(500);
     this.rebuildAmbientProps();
 
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -242,6 +248,48 @@ export class VillaRoomScene extends Phaser.Scene {
   setTouchVector(dx: number, dy: number): void {
     this.touchVector.dx = Math.max(-1, Math.min(1, dx));
     this.touchVector.dy = Math.max(-1, Math.min(1, dy));
+  }
+
+  setSurpriseEvent(event: SurpriseEventSnapshot | null): void {
+    const prevId = this.activeSurprise?.id;
+    this.activeSurprise = event;
+
+    if (event?.id === "robot_visitor" && prevId !== "robot_visitor") {
+      this.spawnRobotVisitor();
+    } else if ((!event || event.id !== "robot_visitor") && this.robotNpc) {
+      this.robotNpc.destroy();
+      this.robotNpc = null;
+    }
+
+    if (!event && this.outageOverlay) {
+      this.outageOverlay.clear();
+    }
+  }
+
+  private spawnRobotVisitor(): void {
+    if (this.robotNpc) this.robotNpc.destroy();
+    const container = this.add.container(140, 490).setDepth(25);
+    const body = this.add.rectangle(0, -18, 34, 30, 0xd8c29d, 1);
+    body.setStrokeStyle(3, 0x3a261a);
+    const head = this.add.rectangle(0, -40, 26, 18, 0xf2e4c8, 1);
+    head.setStrokeStyle(2.5, 0x3a261a);
+    const visor = this.add.rectangle(0, -40, 18, 7, 0x5bd1c8, 1);
+    const ant = this.add.line(0, 0, 0, -49, 0, -60, 0x3a261a, 1).setLineWidth(2.5);
+    const tip = this.add.circle(0, -61, 4, 0xf6c15b, 1);
+    const wheelL = this.add.circle(-10, 0, 6, 0x3a261a, 1);
+    const wheelR = this.add.circle(10, 0, 6, 0x3a261a, 1);
+    const tag = this.add
+      .text(0, -76, "🤖 Beep Boop!", {
+        fontFamily: "Fredoka, Trebuchet MS, sans-serif",
+        fontSize: "11px",
+        color: "#FFF8EC",
+        backgroundColor: "rgba(58, 38, 26, 0.85)",
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0.5);
+    container.add([wheelL, wheelR, body, head, visor, ant, tip, tag]);
+    this.robotProgress = 0;
+    this.robotNpc = container;
   }
 
   setGardenProps(props: GardenLivingProp[]): void {
@@ -439,7 +487,7 @@ export class VillaRoomScene extends Phaser.Scene {
     const dt = Math.min(0.05, delta / 1000);
     this.elapsed += dt;
 
-    this.updateAmbientProps();
+    this.updateAmbientProps(dt);
 
     // Read movement input
     let dx = this.touchVector.dx;
@@ -538,6 +586,14 @@ export class VillaRoomScene extends Phaser.Scene {
 
       entity.container.setPosition(entity.x, entity.y);
       entity.container.setDepth(20 + entity.y * 0.02);
+
+      // Silly sparkle transformation scale bounce during surprise event
+      if (this.activeSurprise?.id === "silly_transform" && Date.now() < this.activeSurprise.endsAt) {
+        const s = 1 + Math.sin(this.elapsed * 10) * 0.14;
+        entity.sprite.setScale(s, 1 / Math.max(0.85, s * 0.92));
+      } else {
+        entity.sprite.setScale(1, 1);
+      }
 
       const showEmote = Boolean(entity.activeEmote) && now < entity.emoteUntil;
       entity.emoteBubble.setVisible(showEmote);
@@ -657,7 +713,7 @@ export class VillaRoomScene extends Phaser.Scene {
     }
   }
 
-  private updateAmbientProps(): void {
+  private updateAmbientProps(dt: number): void {
     if (this.tvGlow) {
       this.tvGlow.alpha = 0.8 + Math.sin(this.elapsed * 9) * 0.1;
     }
@@ -676,6 +732,31 @@ export class VillaRoomScene extends Phaser.Scene {
       r.setScale(0.6 + t * 1.15);
       r.setAlpha((1 - t) * 0.55);
     }
+    // Robot visitor rolls across the room peacefully
+    if (this.robotNpc && this.activeSurprise?.id === "robot_visitor") {
+      this.robotProgress += dt * 0.14;
+      const t = this.robotProgress % 2;
+      const ratio = t <= 1 ? t : 2 - t;
+      this.robotNpc.x = 180 + ratio * 920;
+      this.robotNpc.y = 490 + Math.sin(this.elapsed * 7) * 6;
+    }
+
+    // Power outage dim veil with warm glowing lantern rings around every player
+    if (this.outageOverlay) {
+      this.outageOverlay.clear();
+      if (this.activeSurprise?.id === "power_outage" && Date.now() < this.activeSurprise.endsAt) {
+        this.outageOverlay.fillStyle(0x160f22, 0.56);
+        this.outageOverlay.fillRect(0, 0, ENE_CONSTANTS.WORLD_WIDTH, ENE_CONSTANTS.WORLD_HEIGHT);
+        for (const entity of this.entities.values()) {
+          if (!entity.container.visible) continue;
+          this.outageOverlay.fillStyle(0xffd98a, 0.24);
+          this.outageOverlay.fillCircle(entity.x, entity.y - 32, 92);
+          this.outageOverlay.fillStyle(0xffeab0, 0.18);
+          this.outageOverlay.fillCircle(entity.x, entity.y - 32, 54);
+        }
+      }
+    }
+
     for (let i = 0; i < this.gardenPropSprites.length; i++) {
       const p = this.gardenPropSprites[i];
       p.y = (this.gardenProps[i]?.y ?? p.y) + Math.sin(this.elapsed * 3.2 + i) * 4;

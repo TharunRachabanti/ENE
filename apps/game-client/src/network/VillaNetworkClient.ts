@@ -6,8 +6,11 @@ import type {
   ChatMessagePayload,
   DrawStrokePayload,
   EmoteId,
+  EndingChoice,
+  FinaleStateSnapshot,
   GamePhase,
   GardenLivingProp,
+  KeySymbol,
   MissionActionMessage,
   MissionEventPayload,
   MissionId,
@@ -20,6 +23,7 @@ import type {
   QuickMessageId,
   RoomLookupResponse,
   SelectProfileMessage,
+  SurpriseEventSnapshot,
   VillaRoomId,
 } from "@ene/shared-types";
 import { normalizeRoomCode } from "@ene/utilities";
@@ -49,11 +53,19 @@ export interface RoomStateSnapshot {
   musicPlaying: boolean;
   unlockedClues: string[];
   gardenProps: GardenLivingProp[];
+  surpriseEvent: SurpriseEventSnapshot | null;
+  finale: FinaleStateSnapshot | null;
   players: PlayerSnapshot[];
   missions: Record<string, ClientMissionSnapshot>;
 }
 
 export type ConnectionStatus = "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
+
+export interface RelayClueItem {
+  stationIndex: number;
+  targetName: string;
+  requiredSymbol: KeySymbol;
+}
 
 export interface VillaNetworkListeners {
   onStateChange?: (snapshot: RoomStateSnapshot) => void;
@@ -63,6 +75,8 @@ export interface VillaNetworkListeners {
   onMissionEvent?: (event: MissionEventPayload) => void;
   onMissionSecret?: (payload: { missionId: MissionId; prompt: string; roundIndex: number }) => void;
   onMissionDrawStroke?: (payload: { missionId: MissionId; stroke: DrawStrokePayload }) => void;
+  onSurpriseEvent?: (event: SurpriseEventSnapshot) => void;
+  onFinaleClues?: (clues: RelayClueItem[]) => void;
   onServerError?: (message: string) => void;
   onStatusChange?: (status: ConnectionStatus, detail?: string) => void;
   onLeave?: (code: number) => void;
@@ -253,6 +267,34 @@ export class VillaNetworkClient {
     this.room?.send("mission_dismiss_results", { missionId });
   }
 
+  sendIntroSkip(): void {
+    this.room?.send("intro_skip");
+  }
+
+  sendOpenMysteryChest(): void {
+    this.room?.send("finale_open_chest");
+  }
+
+  sendStartSixKeys(): void {
+    this.room?.send("finale_start_keys");
+  }
+
+  sendSelectKey(stationIndex: number, symbol: KeySymbol): void {
+    this.room?.send("finale_select_key", { stationIndex, symbol });
+  }
+
+  sendFinalVote(choice: EndingChoice): void {
+    this.room?.send("finale_vote", { choice });
+  }
+
+  sendPlayAgain(): void {
+    this.room?.send("episode_play_again");
+  }
+
+  sendTriggerSurprise(index?: number): void {
+    this.room?.send("trigger_surprise_event", { index });
+  }
+
   async leaveRoom(): Promise<void> {
     if (this.room) {
       const active = this.room;
@@ -280,6 +322,8 @@ export class VillaNetworkClient {
       musicPlaying?: boolean;
       unlockedCluesJson?: string;
       gardenPropsJson?: string;
+      surpriseEventJson?: string;
+      finaleJson?: string;
       players?: Map<string, Record<string, unknown>> & {
         forEach?: (cb: (val: Record<string, unknown>, key: string) => void) => void;
       };
@@ -360,6 +404,14 @@ export class VillaNetworkClient {
       musicPlaying: Boolean(raw.musicPlaying),
       unlockedClues: safeParseJson<string[]>(String(raw.unlockedCluesJson ?? "[]"), []),
       gardenProps: safeParseJson<GardenLivingProp[]>(String(raw.gardenPropsJson ?? "[]"), []),
+      surpriseEvent: safeParseJson<SurpriseEventSnapshot | null>(
+        String(raw.surpriseEventJson ?? "null"),
+        null
+      ),
+      finale: safeParseJson<FinaleStateSnapshot | null>(
+        raw.finaleJson ? String(raw.finaleJson) : "null",
+        null
+      ),
       players,
       missions,
     };
@@ -413,6 +465,12 @@ export class VillaNetworkClient {
         this.listeners.onMissionDrawStroke?.(payload);
       }
     );
+    room.onMessage("surprise_event", (evt: SurpriseEventSnapshot) => {
+      this.listeners.onSurpriseEvent?.(evt);
+    });
+    room.onMessage("finale_clues", (payload: { clues: RelayClueItem[] }) => {
+      this.listeners.onFinaleClues?.(payload?.clues ?? []);
+    });
     room.onMessage(
       "interaction_event",
       (event: { sessionId: string; objectId: string; feedback: string }) => {

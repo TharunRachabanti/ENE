@@ -6,6 +6,7 @@ import {
   COOKING_VARIANTS,
   DRAWING_VARIANTS,
   EMOTES,
+  EPISODE_INTRO_SLIDES,
   FUNNY_MISTAKE_LINES,
   GARDEN_PROP_SPOTS,
   MEMORY_VARIANTS,
@@ -41,10 +42,16 @@ import {
   type ClientMissionSnapshot,
   type ConnectionStatus,
   type LocalProfile,
+  type RelayClueItem,
   type RoomStateSnapshot,
 } from "../network/VillaNetworkClient";
 import type { RoomPromptTarget, VillaRoomScene } from "../scenes/VillaRoomScene";
 import { MissionOverlayController } from "./MissionOverlay";
+import {
+  renderFinaleOverlay,
+  renderIntroOverlay,
+  renderStoryJournalModal,
+} from "./StoryOverlay";
 
 type ScreenName = "welcome" | "room_setup" | "character_select" | "lobby" | "living_room";
 type RoomSetupMode = "create" | "join";
@@ -108,7 +115,10 @@ export class EneUIApp {
   private isBusy = false;
   private previewAnim: CharacterAnimationState = "wave";
   private previewRaf: number | null = null;
-  private openModal: "none" | "how_to_play" | "settings" = "none";
+  private openModal: "none" | "how_to_play" | "settings" | "journal" = "none";
+  private introVisible = false;
+  private introSlideIndex = 0;
+  private relayClues: RelayClueItem[] = [];
   private hudTray: "none" | "emotes" | "quick" = "none";
   private chatCollapsed = false;
   private hasUnreadChat = false;
@@ -183,6 +193,17 @@ export class EneUIApp {
           this.missionOverlay.applyRemoteStroke(payload.stroke);
         }
       },
+      onSurpriseEvent: (evt) => {
+        this.showToast(`${evt.symbol} ${evt.title} — ${evt.message}`);
+        if (evt.id === "mystery_phone") audioManager.playPhoneRing();
+        else if (evt.id === "power_outage") audioManager.playSwitch();
+        else audioManager.playChime();
+        this.getVillaScene()?.setSurpriseEvent(evt);
+      },
+      onFinaleClues: (clues) => {
+        this.relayClues = clues;
+        this.refreshStoryOverlay();
+      },
       onServerError: (message) => {
         this.errorMessage = message;
         this.showToast(message);
@@ -219,12 +240,16 @@ export class EneUIApp {
       audioManager.playDoorStep();
     }
 
-    if (snapshot.phase === "exploring" && this.screen === "lobby") {
+    if ((snapshot.phase === "intro" || snapshot.phase === "exploring") && this.screen === "lobby") {
+      this.introVisible = snapshot.phase === "intro";
+      this.introSlideIndex = 0;
       this.enterLivingRoom("online");
       return;
     }
 
     if (snapshot.phase === "lobby" && this.screen === "living_room" && this.playMode === "online") {
+      this.introVisible = false;
+      this.relayClues = [];
       this.leaveToScene("WelcomeScene");
       this.screen = "lobby";
       this.render();
@@ -234,6 +259,13 @@ export class EneUIApp {
     if (this.screen === "lobby") {
       this.render();
     } else if (this.screen === "living_room") {
+      if (snapshot.phase === "exploring" && this.introVisible) {
+        this.introVisible = false;
+      }
+      if (snapshot.phase === "intro" && !this.introVisible) {
+        this.introVisible = true;
+        this.introSlideIndex = 0;
+      }
       const scene = this.getVillaScene();
       scene?.syncPlayers(snapshot.players);
       scene?.setRoomProps({
@@ -242,10 +274,12 @@ export class EneUIApp {
         stoveBubbling: snapshot.stoveBubbling,
       });
       scene?.setGardenProps(snapshot.gardenProps);
+      scene?.setSurpriseEvent(snapshot.surpriseEvent);
       this.updateHudCountDOM();
       this.updateMiniMapDOM();
       this.updateMissionBadgeDOM();
       this.refreshMissionOverlay();
+      this.refreshStoryOverlay();
     }
   }
 
@@ -715,6 +749,12 @@ export class EneUIApp {
       this.uiRoot.appendChild(this.renderHowToPlayModal());
     } else if (this.openModal === "settings") {
       this.uiRoot.appendChild(this.renderSettingsModal());
+    } else if (this.openModal === "journal") {
+      const clues =
+        this.playMode === "online"
+          ? (this.roomSnapshot?.unlockedClues ?? [])
+          : Array.from(this.soloClues);
+      this.uiRoot.appendChild(renderStoryJournalModal(clues, this.getStoryCallbacks()));
     }
 
     if (this.toastText) {
@@ -1284,7 +1324,7 @@ export class EneUIApp {
           </div>
           <div class="ene-hud-pill" id="hud-player-count">👥 ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${escapeHtml(roomName)}</div>
           <button class="ene-btn ene-btn-primary ene-btn-sm interactive" id="hud-mission-btn" style="display:none; min-height:32px; padding:4px 12px;"></button>
-          <div class="ene-hud-pill" id="hud-clues-pill">🔑 0/3</div>
+          <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-clues-pill" style="min-height:32px; padding:4px 12px;">📖 Story (0/3)</button>
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
           <div class="ene-hud-pill-group">
@@ -1296,6 +1336,7 @@ export class EneUIApp {
       </div>
 
       <div id="hud-mission-overlay"></div>
+      <div id="hud-story-overlay"></div>
 
       <button class="ene-prompt-banner interactive" id="hud-prompt" style="display:none;"></button>
 
@@ -1327,6 +1368,10 @@ export class EneUIApp {
     hud.querySelector("#hud-mission-btn")?.addEventListener("click", () => {
       const mid = this.getRoomMissionId(this.currentRoomId);
       if (mid) this.openRoomMissionBriefing(mid);
+    });
+    hud.querySelector("#hud-clues-pill")?.addEventListener("click", () => {
+      this.openModal = "journal";
+      this.render();
     });
 
     hud.querySelector("#hud-btn-emotes")?.addEventListener("click", () => {
@@ -1383,6 +1428,7 @@ export class EneUIApp {
       this.updateMiniMapDOM();
       this.updateMissionBadgeDOM();
       this.refreshMissionOverlay();
+      this.refreshStoryOverlay();
     }, 0);
 
     return hud;
@@ -1614,7 +1660,94 @@ export class EneUIApp {
         this.playMode === "online"
           ? (this.roomSnapshot?.unlockedClues.length ?? 0)
           : this.soloClues.size;
-      cluesEl.textContent = `🔑 ${n}/3 Clues`;
+      cluesEl.textContent = n >= 3 ? `✨ Story (3/3 — Finale!)` : `📖 Story (${n}/3)`;
+    }
+  }
+
+  private getStoryCallbacks() {
+    return {
+      onSkipIntro: () => {
+        this.introVisible = false;
+        if (this.playMode === "online") this.network.sendIntroSkip();
+        this.refreshStoryOverlay();
+      },
+      onStartSixKeys: () => {
+        if (this.playMode === "online") this.network.sendStartSixKeys();
+      },
+      onSelectKey: (stationIndex: number, symbol: import("@ene/shared-types").KeySymbol) => {
+        if (this.playMode === "online") this.network.sendSelectKey(stationIndex, symbol);
+      },
+      onVote: (choice: import("@ene/shared-types").EndingChoice) => {
+        if (this.playMode === "online") this.network.sendFinalVote(choice);
+      },
+      onPlayAgain: () => {
+        this.relayClues = [];
+        if (this.playMode === "online") this.network.sendPlayAgain();
+      },
+      onReturnLobby: () => {
+        if (this.playMode === "online") {
+          const myId = this.network.getSessionId();
+          const isOwner = this.roomSnapshot?.ownerSessionId === myId;
+          if (isOwner) this.network.sendReturnLobby();
+          else this.goToWelcome();
+        } else {
+          this.goToWelcome();
+        }
+      },
+      onCloseJournal: () => {
+        this.openModal = "none";
+        this.render();
+      },
+      onReplayIntro: () => {
+        this.introVisible = true;
+        this.introSlideIndex = 0;
+        this.refreshStoryOverlay();
+      },
+      onTriggerSurpriseTest:
+        this.playMode === "online"
+          ? () => this.network.sendTriggerSurprise()
+          : undefined,
+    };
+  }
+
+  private refreshStoryOverlay(): void {
+    const host = this.uiRoot.querySelector("#hud-story-overlay") as HTMLElement | null;
+    if (!host) return;
+    host.innerHTML = "";
+
+    const cb = this.getStoryCallbacks();
+    if (this.introVisible) {
+      host.appendChild(
+        renderIntroOverlay(
+          this.introSlideIndex,
+          () => {
+            if (this.introSlideIndex < EPISODE_INTRO_SLIDES.length - 1) {
+              this.introSlideIndex += 1;
+              this.refreshStoryOverlay();
+            } else {
+              cb.onSkipIntro();
+            }
+          },
+          cb.onSkipIntro
+        )
+      );
+      return;
+    }
+
+    if (this.playMode === "online" && this.roomSnapshot?.finale) {
+      const myId = this.network.getSessionId();
+      const isOwner = this.roomSnapshot.ownerSessionId === myId;
+      const overlay = renderFinaleOverlay(
+        this.roomSnapshot.finale,
+        myId,
+        this.relayClues,
+        this.roomSnapshot.players,
+        this.roomSnapshot.roomCode,
+        this.roomSnapshot.unlockedClues.length,
+        isOwner,
+        cb
+      );
+      if (overlay) host.appendChild(overlay);
     }
   }
 

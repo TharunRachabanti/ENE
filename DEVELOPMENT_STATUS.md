@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-28
 
-## Current Milestone: Phase 3 — Cooperative Mini-Games (Completed)
+## Current Milestone: Phase 4 — Story Episode 1: "The Seventh Guest" (Completed)
 
 ### Completed Features
 
@@ -47,8 +47,18 @@ Last updated: 2026-12-28
 - [x] Offline Solo Preview support for all 3 mini-games.
 - [x] 14/14 unit tests passing + live multi-client WebSocket smoke test completing all 3 mini-games and unlocking all 3 clues.
 
+#### Phase 4: Story Episode 1 — "The Seventh Guest"
+- [x] Shared story, surprise event, Six Keys finale, ending choice, and achievement types (`packages/shared-types`, `packages/mission-configs/src/story.ts`).
+- [x] Server-authoritative story engine (`apps/multiplayer-server/src/story/storyEngine.ts`):
+  - **Villa Introduction (Screen 5)**: Skippable 3-slide opening story (arrival → 7 chairs → wax-sealed invitation letter) + Replay Intro button.
+  - **Story Journal & Interconnected Clues (Screen 10)**: Cross-team hints broadcast on every clue unlock (Kitchen → Bedroom, Bedroom → Garden, Garden → Kitchen) without soft-locking.
+  - **Surprise Event Manager**: 5 synchronized events (`power_outage` with lantern glow halos, `mystery_phone`, `robot_visitor` animated rolling NPC, `random_dance`, `silly_transform` sparkle bounce) — strictly guarded so they **never** interrupt active mini-games or the finale.
+  - **Grand Finale — *The Six Keys of Time* (Screen 11)**: Empty chest reveal → 5-minute countdown → 6 symbol stations (`Moon`, `Star`, `Diamond`, `Flower`, `Lightning`, `Sun`) with private circular relay clues scaling gracefully for 1–6 players + assisted retry feedback.
+  - **Branching Final Choice & Ending Reveal (Screen 12)**: Synchronized vote (`Take the treasure` vs `Open tomorrow's door`) with clean tie-breaking, future-selves reveal, and the 7th chair callback.
+  - **Achievements & Downloadable Group Memory Card**: Fair session calculation across all 7 awards (`Master Chef`, `Detective`, `Artist`, `Team Hero`, `Laughing Legend`, `Explorer`, `Best Communicator`) + Canvas-generated PNG **Group Memory Card** (`MemoryCardGenerator.ts`) with player avatars, date, clues, ending, and awards + **Play Again** full episode reset.
+- [x] 20/20 unit tests passing + live 6-player full-episode WebSocket smoke test (Lobby → Intro → Surprise Event + Active-Mission Guard → 3 Missions → Six Keys Finale → Vote → 7 Achievements → Play Again reset).
+
 ### Pending / Remaining Phases
-- **Phase 4 — Story Episode 1:** *The Seventh Guest* opening intro, interconnected clues across pairs, surprise event manager, *Six Keys of Time* finale, branching endings & memory card.
 - **Phase 5 — Persistence:** Supabase Auth (guest/anonymous + linking), PostgreSQL migrations, RLS policies, achievements, session history, group memory cards.
 - **Phase 6 — Mobile & Browser Packaging:** PWA manifest, Capacitor Android/iOS setup, Cloudflare Pages + Colyseus Cloud deployment configs.
 - **Phase 7 — QA & Beta Release:** 6-device stress test, low-end device profiling, security audit, Sentry & PostHog integration.
