@@ -1,0 +1,34 @@
+{
+  "name": "ene-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ENE — Multiplayer 2D social villa adventure game (V1)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace=@ene/multiplayer-server",
+    "dev:client": "npm run dev --workspace=@ene/game-client",
+    "dev:server": "npm run dev --workspace=@ene/multiplayer-server",
+    "build": "npm run build --workspace=@ene/shared-types && npm run build --workspace=@ene/utilities && npm run build --workspace=@ene/mission-configs && npm run build --workspace=@ene/multiplayer-server && npm run build --workspace=@ene/game-client",
+    "build:client": "npm run build --workspace=@ene/game-client",
+    "build:server": "npm run build --workspace=@ene/multiplayer-server",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run typecheck --workspace=@ene/shared-types && npm run typecheck --workspace=@ene/utilities && npm run typecheck --workspace=@ene/mission-configs && npm run typecheck --workspace=@ene/multiplayer-server && npm run typecheck --workspace=@ene/game-client",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

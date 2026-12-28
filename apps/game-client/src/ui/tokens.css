@@ -1,0 +1,49 @@
+:root {
+  /* ENE Warm Storybook Villa Palette */
+  --ene-cream: #fff8ec;
+  --ene-linen: #f5e8d3;
+  --ene-parchment: #ebd6b5;
+  --ene-oak: #c98a52;
+  --ene-oak-dark: #8e562c;
+  --ene-walnut: #3a261a;
+  --ene-walnut-soft: #644532;
+
+  --ene-coral: #df6442;
+  --ene-coral-hover: #ee7756;
+  --ene-coral-shadow: #a53d22;
+
+  --ene-sage: #4f9b78;
+  --ene-sage-hover: #5fb08b;
+  --ene-sage-shadow: #31694f;
+
+  --ene-teal: #3c8c88;
+  --ene-teal-dark: #255f5c;
+  --ene-amber: #f6c15b;
+  --ene-amber-soft: #fde7af;
+  --ene-plum: #3d315b;
+  --ene-rose: #d96d7b;
+
+  /* Surfaces & Elevation */
+  --ene-glass: rgba(255, 248, 236, 0.94);
+  --ene-glass-dark: rgba(58, 38, 26, 0.84);
+  --ene-border: rgba(142, 86, 44, 0.28);
+  --ene-shadow-lg: 0 18px 42px rgba(36, 22, 13, 0.34);
+  --ene-shadow-md: 0 8px 20px rgba(36, 22, 13, 0.22);
+  --ene-shadow-sm: 0 4px 10px rgba(36, 22, 13, 0.16);
+
+  /* Typography */
+  --ene-font-display: "Fredoka", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --ene-font-body: "Nunito", "Segoe UI", system-ui, sans-serif;
+
+  /* Radii & Spacing */
+  --ene-radius-xl: 28px;
+  --ene-radius-lg: 20px;
+  --ene-radius-md: 14px;
+  --ene-radius-pill: 999px;
+
+  /* Mobile Safe Areas */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}

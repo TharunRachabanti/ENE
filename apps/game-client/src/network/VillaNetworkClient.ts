@@ -1,0 +1,338 @@
+import { Client, Callbacks, type Room } from "@colyseus/sdk";
+import type {
+  AccessoryId,
+  CharacterAnimationState,
+  CharacterId,
+  ChatMessagePayload,
+  EmoteId,
+  GamePhase,
+  MoveInputMessage,
+  OutfitId,
+  PlayerSnapshot,
+  QuickMessageId,
+  RoomLookupResponse,
+  SelectProfileMessage,
+  VillaRoomId,
+} from "@ene/shared-types";
+import { normalizeRoomCode } from "@ene/utilities";
+
+export interface LocalProfile {
+  playerId: string;
+  displayName: string;
+  characterId: CharacterId;
+  outfitId: OutfitId;
+  accessoryId: AccessoryId;
+}
+
+export interface RoomStateSnapshot {
+  roomId: string;
+  roomCode: string;
+  ownerSessionId: string;
+  phase: GamePhase;
+  maxPlayers: number;
+  countdownRemaining: number;
+  tvChannel: number;
+  musicPlaying: boolean;
+  players: PlayerSnapshot[];
+}
+
+export type ConnectionStatus = "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
+
+export interface VillaNetworkListeners {
+  onStateChange?: (snapshot: RoomStateSnapshot) => void;
+  onChatMessage?: (message: ChatMessagePayload) => void;
+  onChatHistory?: (messages: ChatMessagePayload[]) => void;
+  onInteractionEvent?: (event: { sessionId: string; objectId: string; feedback: string }) => void;
+  onServerError?: (message: string) => void;
+  onStatusChange?: (status: ConnectionStatus, detail?: string) => void;
+  onLeave?: (code: number) => void;
+}
+
+function getDefaultWsUrl(): string {
+  const configured = import.meta.env.VITE_MULTIPLAYER_URL as string | undefined;
+  if (configured && configured.trim().length > 0) return configured.trim();
+  if (typeof window !== "undefined") {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const host = window.location.hostname || "localhost";
+    return `${protocol}//${host}:2567`;
+  }
+  return "ws://localhost:2567";
+}
+
+function getDefaultHttpUrl(): string {
+  const configured = import.meta.env.VITE_API_URL as string | undefined;
+  if (configured && configured.trim().length > 0) return configured.trim();
+  return getDefaultWsUrl().replace(/^wss:/, "https:").replace(/^ws:/, "http:");
+}
+
+export class VillaNetworkClient {
+  private client: Client;
+  private room: Room | null = null;
+  private listeners: VillaNetworkListeners = {};
+  private status: ConnectionStatus = "disconnected";
+  private lastInputSeq = 0;
+
+  constructor(private readonly wsUrl: string = getDefaultWsUrl(), private readonly httpUrl: string = getDefaultHttpUrl()) {
+    this.client = new Client(this.wsUrl);
+  }
+
+  getServerUrl(): string {
+    return this.wsUrl;
+  }
+
+  getSessionId(): string {
+    return this.room?.sessionId ?? "";
+  }
+
+  getStatus(): ConnectionStatus {
+    return this.status;
+  }
+
+  isConnected(): boolean {
+    return Boolean(this.room && this.status === "connected");
+  }
+
+  setListeners(listeners: VillaNetworkListeners): void {
+    this.listeners = listeners;
+  }
+
+  async lookupRoom(code: string): Promise<RoomLookupResponse> {
+    const normalized = normalizeRoomCode(code);
+    try {
+      const response = await fetch(`${this.httpUrl}/api/rooms/${encodeURIComponent(normalized)}`);
+      const data = (await response.json()) as RoomLookupResponse;
+      return data;
+    } catch {
+      return {
+        exists: false,
+        error: `Cannot reach ENE server at ${this.httpUrl}. Make sure the multiplayer server is running.`,
+      };
+    }
+  }
+
+  async createRoom(profile: LocalProfile): Promise<RoomStateSnapshot> {
+    this.setStatus("connecting", "Creating private villa...");
+    try {
+      const room = await this.client.create("villa", {
+        playerId: profile.playerId,
+        displayName: profile.displayName,
+        characterId: profile.characterId,
+        outfitId: profile.outfitId,
+        accessoryId: profile.accessoryId,
+      });
+      this.attachRoom(room);
+      this.setStatus("connected");
+      return this.buildSnapshot();
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Unable to create a room. Check that the server is running.";
+      this.setStatus("error", message);
+      throw new Error(message);
+    }
+  }
+
+  async joinRoomByCode(code: string, profile: LocalProfile): Promise<RoomStateSnapshot> {
+    const normalized = normalizeRoomCode(code);
+    this.setStatus("connecting", `Looking up villa ${normalized}...`);
+    const lookup = await this.lookupRoom(normalized);
+    if (!lookup.exists || !lookup.roomId) {
+      const msg = lookup.error ?? `No active villa found for code "${normalized}".`;
+      this.setStatus("error", msg);
+      throw new Error(msg);
+    }
+    if (
+      typeof lookup.playerCount === "number" &&
+      typeof lookup.maxPlayers === "number" &&
+      lookup.playerCount >= lookup.maxPlayers
+    ) {
+      const msg = "That villa is already full (6/6 players).";
+      this.setStatus("error", msg);
+      throw new Error(msg);
+    }
+
+    try {
+      const room = await this.client.joinById(lookup.roomId, {
+        playerId: profile.playerId,
+        displayName: profile.displayName,
+        characterId: profile.characterId,
+        outfitId: profile.outfitId,
+        accessoryId: profile.accessoryId,
+      });
+      this.attachRoom(room);
+      this.setStatus("connected");
+      return this.buildSnapshot();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to join the villa.";
+      this.setStatus("error", message);
+      throw new Error(message);
+    }
+  }
+
+  sendProfile(profile: SelectProfileMessage): void {
+    this.room?.send("select_profile", profile);
+  }
+
+  sendReady(ready: boolean): void {
+    this.room?.send("toggle_ready", { ready });
+  }
+
+  sendStartGame(forcePrototype = false): void {
+    this.room?.send("start_game", { forcePrototype });
+  }
+
+  sendReturnLobby(): void {
+    this.room?.send("return_lobby");
+  }
+
+  sendMoveInput(dx: number, dy: number): void {
+    if (!this.room || this.status !== "connected") return;
+    this.lastInputSeq += 1;
+    const msg: MoveInputMessage = { dx, dy, seq: this.lastInputSeq };
+    this.room.send("move_input", msg);
+  }
+
+  sendChat(text: string): void {
+    this.room?.send("chat_send", { text, kind: "chat" });
+  }
+
+  sendQuickMessage(quickId: QuickMessageId): void {
+    this.room?.send("chat_send", { text: "", kind: "quick", quickId });
+  }
+
+  sendEmote(emoteId: EmoteId): void {
+    this.room?.send("emote", { emoteId });
+  }
+
+  sendInteract(objectId: string): void {
+    this.room?.send("interact", { objectId });
+  }
+
+  async leaveRoom(): Promise<void> {
+    if (this.room) {
+      const active = this.room;
+      this.room = null;
+      try {
+        await active.leave(true);
+      } catch {
+        /* Already disconnected */
+      }
+    }
+    this.setStatus("disconnected");
+  }
+
+  buildSnapshot(): RoomStateSnapshot {
+    const room = this.room;
+    const raw = (room?.state ?? {}) as {
+      roomCode?: string;
+      ownerSessionId?: string;
+      phase?: string;
+      maxPlayers?: number;
+      countdownRemaining?: number;
+      tvChannel?: number;
+      musicPlaying?: boolean;
+      players?: Map<string, Record<string, unknown>> & {
+        forEach?: (cb: (val: Record<string, unknown>, key: string) => void) => void;
+      };
+    };
+
+    const players: PlayerSnapshot[] = [];
+    if (raw.players && typeof raw.players.forEach === "function") {
+      raw.players.forEach((p, sessionId) => {
+        players.push({
+          sessionId,
+          playerId: String(p.playerId ?? ""),
+          displayName: String(p.displayName ?? "Guest"),
+          characterId: (p.characterId as CharacterId) ?? "fox",
+          outfitId: (p.outfitId as OutfitId) ?? "classic",
+          accessoryId: (p.accessoryId as AccessoryId) ?? "none",
+          x: Number(p.x ?? 640),
+          y: Number(p.y ?? 475),
+          vx: Number(p.vx ?? 0),
+          vy: Number(p.vy ?? 0),
+          facing: p.facing === "left" ? "left" : "right",
+          anim: (p.anim as CharacterAnimationState) ?? "idle",
+          currentRoom: (p.currentRoom as VillaRoomId) ?? "living_room",
+          isReady: Boolean(p.isReady),
+          isOwner: Boolean(p.isOwner),
+          isConnected: p.isConnected !== false,
+          activeEmote: (p.activeEmote as EmoteId | "") ?? "",
+          emoteUntil: Number(p.emoteUntil ?? 0),
+          seatedAtId: String(p.seatedAtId ?? ""),
+        });
+      });
+    }
+
+    return {
+      roomId: room?.roomId ?? "",
+      roomCode: String(raw.roomCode ?? ""),
+      ownerSessionId: String(raw.ownerSessionId ?? ""),
+      phase: (raw.phase as GamePhase) ?? "lobby",
+      maxPlayers: Number(raw.maxPlayers ?? 6),
+      countdownRemaining: Number(raw.countdownRemaining ?? 0),
+      tvChannel: Number(raw.tvChannel ?? 0),
+      musicPlaying: Boolean(raw.musicPlaying),
+      players,
+    };
+  }
+
+  private attachRoom(room: Room): void {
+    this.room = room;
+    this.lastInputSeq = 0;
+
+    // Emit snapshot whenever Colyseus patches room state
+    room.onStateChange(() => {
+      this.listeners.onStateChange?.(this.buildSnapshot());
+    });
+
+    // Ensure collection changes trigger smoothly in Schema 5
+    try {
+      const $ = Callbacks.get(room);
+      const stateAny = room.state as { players?: unknown };
+      if ($ && stateAny?.players) {
+        $.onAdd("players", () => this.listeners.onStateChange?.(this.buildSnapshot()));
+        $.onRemove("players", () => this.listeners.onStateChange?.(this.buildSnapshot()));
+      }
+    } catch {
+      // onStateChange still covers every update
+    }
+
+    room.onMessage("chat_message", (msg: ChatMessagePayload) => {
+      this.listeners.onChatMessage?.(msg);
+    });
+    room.onMessage("chat_history", (messages: ChatMessagePayload[]) => {
+      this.listeners.onChatHistory?.(messages);
+    });
+    room.onMessage("player_emote", () => {
+      // Visual emote state is synced authoritatively through PlayerState.activeEmote
+    });
+    room.onMessage(
+      "interaction_event",
+      (event: { sessionId: string; objectId: string; feedback: string }) => {
+        this.listeners.onInteractionEvent?.(event);
+      }
+    );
+    room.onMessage("server_error", (err: { message?: string }) => {
+      this.listeners.onServerError?.(err?.message ?? "Server error");
+    });
+
+    room.onDrop(() => {
+      this.setStatus("reconnecting", "Connection dropped — trying to reconnect...");
+    });
+    room.onReconnect(() => {
+      this.setStatus("connected");
+      this.listeners.onStateChange?.(this.buildSnapshot());
+    });
+    room.onLeave((code) => {
+      this.room = null;
+      this.setStatus("disconnected");
+      this.listeners.onLeave?.(code);
+    });
+  }
+
+  private setStatus(status: ConnectionStatus, detail?: string): void {
+    this.status = status;
+    this.listeners.onStatusChange?.(status, detail);
+  }
+}

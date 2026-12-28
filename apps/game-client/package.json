@@ -1,0 +1,22 @@
+{
+  "name": "@ene/game-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@colyseus/sdk": "^0.18.11",
+    "@ene/mission-configs": "0.1.0",
+    "@ene/shared-types": "0.1.0",
+    "@ene/utilities": "0.1.0",
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8"
+  }
+}
