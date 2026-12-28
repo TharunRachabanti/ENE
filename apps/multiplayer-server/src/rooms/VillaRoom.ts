@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { CloseCode, Room, type Client } from "colyseus";
 import {
   EMOTE_BY_ID,
+  EPISODE_ONE,
   FINALE_EMPTY_CHEST_MESSAGE,
   LIVING_ROOM_LAYOUT,
   MISSION_DEFINITIONS,
@@ -43,6 +44,7 @@ import {
   startSixKeysFinale,
   type RuntimeFinaleRecord,
 } from "../story/storyEngine.js";
+import { persistenceService } from "../persistence/PersistenceService.js";
 import {
   SlidingWindowRateLimiter,
   distance,
@@ -128,6 +130,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
   private activeSurprise: SurpriseEventSnapshot | null = null;
   private lastSurpriseId = "";
   private nextSurpriseAt = Date.now() + 42_000;
+  private persistentSessionId = "";
   private missionTickTimer: ReturnType<typeof setInterval> | null = null;
   private readonly lastDtTick = 1000 / 20; // 20 Hz simulation tick
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
@@ -285,6 +288,14 @@ export class VillaRoom extends Room<{ state: VillaState }> {
 
     this.state.players.set(client.sessionId, player);
     this.playerInputs.set(client.sessionId, { dx: 0, dy: 0, lastMoveAt: Date.now() });
+    if (this.persistentSessionId) {
+      void persistenceService.recordPlayerJoined({
+        sessionId: this.persistentSessionId,
+        playerId: requestedPlayerId,
+        displayName: player.displayName,
+        characterId: player.characterId,
+      });
+    }
     this.activityStats.set(client.sessionId, {
       sessionId: client.sessionId,
       displayName: player.displayName,
@@ -312,6 +323,13 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     player.isConnected = false;
     this.playerInputs.delete(client.sessionId);
     this.updateRegistry();
+    if (this.persistentSessionId) {
+      void persistenceService.recordPlayerDisconnected(
+        this.persistentSessionId,
+        player.playerId,
+        consented ? "left" : "reconnecting"
+      );
+    }
 
     if (consented) {
       this.removePlayer(client.sessionId);
@@ -440,6 +458,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
         this.state.phase = "intro";
         this.broadcastSystemMessage("Episode 1: The Seventh Guest begins!");
         this.updateRegistry();
+        void this.initializePersistentSession();
       }
     }, 1000);
   }
@@ -860,6 +879,13 @@ export class VillaRoom extends Room<{ state: VillaState }> {
       this.unlockedClues.add(outcome.clueUnlocked.id);
       this.state.unlockedCluesJson = JSON.stringify(Array.from(this.unlockedClues));
 
+      if (wasNew && this.persistentSessionId) {
+        void persistenceService.recordClueUnlocked(
+          this.persistentSessionId,
+          outcome.clueUnlocked.id
+        );
+      }
+
       if (wasNew) {
         const crossHint = getCrossTeamHintForClue(outcome.clueUnlocked.id);
         if (crossHint) {
@@ -870,6 +896,24 @@ export class VillaRoom extends Room<{ state: VillaState }> {
             "✨ All 3 clues discovered! Everyone reunite in the Mystery Room to open the treasure chest!"
           );
         }
+      }
+    }
+
+    const updatedStatus: string = record.snapshot.status;
+    if (
+      this.persistentSessionId &&
+      (updatedStatus === "success" || updatedStatus === "failed")
+    ) {
+      for (const sid of record.snapshot.assignedPlayers) {
+        const p = this.state.players.get(sid);
+        if (!p) continue;
+        void persistenceService.recordMissionResult({
+          sessionId: this.persistentSessionId,
+          playerId: p.playerId,
+          missionId: msg.missionId,
+          score: record.snapshot.contributions[sid] ?? 0,
+          completionStatus: updatedStatus === "success" ? "success" : "failed",
+        });
       }
     }
 
@@ -1101,8 +1145,28 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     );
     if (result.allVoted) {
       const statsList = Array.from(this.activityStats.values());
-      this.finaleRecord.snapshot.achievements = computeSessionAchievements(statsList);
+      const awards = computeSessionAchievements(statsList);
+      this.finaleRecord.snapshot.achievements = awards;
       this.state.phase = "final_results";
+
+      if (this.persistentSessionId && result.winningEnding) {
+        const sessionPlayerIdsBySocket: Record<string, string> = {};
+        const playerNames: string[] = [];
+        for (const [sid, p] of this.state.players.entries()) {
+          sessionPlayerIdsBySocket[sid] = p.playerId;
+          playerNames.push(p.displayName);
+        }
+        void persistenceService.completeSession({
+          sessionId: this.persistentSessionId,
+          episodeId: EPISODE_ONE.id,
+          roomCode: this.state.roomCode,
+          endingChoice: result.winningEnding,
+          cluesCount: this.unlockedClues.size,
+          playerNames,
+          achievements: awards,
+          sessionPlayerIdsBySocket,
+        });
+      }
     }
     this.syncFinaleToState();
   }
@@ -1146,6 +1210,29 @@ export class VillaRoom extends Room<{ state: VillaState }> {
 
     this.state.phase = "intro";
     this.broadcastSystemMessage("🔄 Starting a fresh randomized run of The Seventh Guest!");
+    void this.initializePersistentSession();
+  }
+
+  private async initializePersistentSession(): Promise<void> {
+    try {
+      const owner = this.state.players.get(this.state.ownerSessionId);
+      const sessionId = await persistenceService.createSession({
+        roomCode: this.state.roomCode,
+        episodeId: EPISODE_ONE.id,
+        ownerId: owner?.playerId ?? null,
+      });
+      this.persistentSessionId = sessionId;
+      for (const p of this.state.players.values()) {
+        await persistenceService.recordPlayerJoined({
+          sessionId,
+          playerId: p.playerId,
+          displayName: p.displayName,
+          characterId: p.characterId,
+        });
+      }
+    } catch (err) {
+      console.warn("[ENE Persistence] Session init failed (gameplay unaffected):", err);
+    }
   }
 
   private syncFinaleToState(): void {

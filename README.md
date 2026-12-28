@@ -62,6 +62,18 @@ ENE/
 | `npm test` | Run Vitest unit tests |
 | `npm run format` | Format code with Prettier |
 
+## Enabling Supabase Persistence (Optional — Works Locally Without It)
+
+ENE runs completely fine locally using safe in-memory server persistence + `localStorage` guest profiles. To enable durable cloud persistence:
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor** and run [`database/migrations/001_initial_schema.sql`](./database/migrations/001_initial_schema.sql) (idempotent, enables RLS on all 9 tables).
+3. In **Authentication → Providers**, enable **Anonymous Sign-Ins** (for seamless guest identity with optional email linking).
+4. Copy `.env.example` to `.env` and fill in:
+   - Client (browser-safe): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+   - Server (secret — **never** expose to frontend): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+5. Restart `npm run dev:server` and `npm run dev:client`. `GET /health` will report `"persistenceMode": "supabase"`.
+
 ## Documentation
 
 - [DEVELOPMENT_STATUS.md](./DEVELOPMENT_STATUS.md) — Current milestone, completed features, and next steps

@@ -114,6 +114,10 @@ export class VillaNetworkClient {
     return this.wsUrl;
   }
 
+  getHttpApiUrl(): string {
+    return this.httpUrl;
+  }
+
   getSessionId(): string {
     return this.room?.sessionId ?? "";
   }

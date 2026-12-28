@@ -23,6 +23,7 @@ export interface StoryOverlayCallbacks {
   onReturnLobby: () => void;
   onCloseJournal: () => void;
   onReplayIntro: () => void;
+  onOpenFeedback?: () => void;
   onTriggerSurpriseTest?: () => void;
 }
 
@@ -302,6 +303,11 @@ export function renderFinaleOverlay(
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:8px;">
         <a class="ene-btn ene-btn-sage" href="${cardDataUrl}" download="ENE-The-Seventh-Guest-Memory.png">📥 Download Memory Card</a>
         ${
+          cb.onOpenFeedback
+            ? `<button class="ene-btn ene-btn-cream" id="f-feedback">💬 Share Feedback</button>`
+            : ""
+        }
+        ${
           isOwner
             ? `<button class="ene-btn ene-btn-primary" id="f-play-again">🔄 Play Again</button>
                <button class="ene-btn ene-btn-cream" id="f-lobby">Return to Lobby</button>`
@@ -311,6 +317,7 @@ export function renderFinaleOverlay(
     </div>
   `;
 
+  bd.querySelector("#f-feedback")?.addEventListener("click", () => cb.onOpenFeedback?.());
   bd.querySelector("#f-play-again")?.addEventListener("click", cb.onPlayAgain);
   bd.querySelector("#f-lobby")?.addEventListener("click", cb.onReturnLobby);
   return bd;

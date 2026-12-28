@@ -467,6 +467,51 @@ export interface PlayerActivityStats {
   finaleScore: number;
 }
 
+// ------------------------------------------------------------------
+// Phase 5: Persistence, Player History & Post-Session Feedback
+// ------------------------------------------------------------------
+export interface PlayerPreferences {
+  musicEnabled: boolean;
+  sfxEnabled: boolean;
+  volume: number;
+}
+
+export interface PersistentAchievementRecord {
+  achievementType: AchievementId;
+  sessionId: string;
+  unlockedAt: string;
+}
+
+export interface SessionHistorySummary {
+  sessionId: string;
+  episodeId: string;
+  roomCode: string;
+  endingChoice: EndingChoice | null;
+  status: string;
+  startedAt: string;
+  completedAt: string | null;
+  cluesUnlocked: number;
+  playerNames: string[];
+}
+
+export interface PlayerHistoryResponse {
+  mode: "supabase" | "local";
+  playerId: string;
+  achievements: PersistentAchievementRecord[];
+  sessions: SessionHistorySummary[];
+}
+
+export interface SessionFeedbackSubmission {
+  sessionId?: string;
+  playerId: string;
+  favouriteActivity: string;
+  mostBoringActivity: string;
+  everyoneInvolved: string;
+  easyToUnderstand: string;
+  wouldPlayAgain: string;
+  suggestions: string;
+}
+
 export interface RoomLookupResponse {
   exists: boolean;
   roomId?: string;

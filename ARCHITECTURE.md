@@ -67,3 +67,10 @@ Both `VillaRoom` (server-authoritative physics, door validation & interactions) 
 - **Surprise Event Non-Interruption Guard**: `canTriggerSurpriseEvent()` blocks random events whenever any mini-game is `active` or during `six_keys` / `vote`. Active effects automatically expire and clear (`surpriseEventJson = "null"`).
 - **Circular Relay Privacy**: Each player's `Six Keys of Time` instruction is sent privately via `finale_clues` so nobody holds their own station's answer in multiplayer (and 1-player solo testing displays all 6).
 - **Fair Achievements**: `computeSessionAchievements()` spreads awards across all 7 categories (`Master Chef`, `Detective`, `Artist`, `Team Hero`, `Laughing Legend`, `Explorer`, `Best Communicator`) using fewest-awards tie-breaking so every active friend is recognized.
+
+## Phase 5: Persistence, Auth & Privacy
+- **Schema & RLS**: `database/migrations/001_initial_schema.sql` enables RLS on all 9 tables. Live player coordinates are never persisted; private chat content is never recorded in feedback or analytics.
+- **Graceful Dual Mode**:
+  - Server `PersistenceService` uses `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (never exposed to clients) when present, and falls back to an in-memory store with clear startup logging when absent.
+  - Client `AuthProfileService` uses `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` for Supabase Anonymous Auth & optional email account linking, falling back seamlessly to `localStorage`.
+- **Non-Blocking Writes**: `VillaRoom` invokes persistence asynchronously (`void ...`) so database latency never impacts real-time gameplay ticks.

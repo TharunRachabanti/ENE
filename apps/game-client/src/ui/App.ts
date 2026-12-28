@@ -45,6 +45,7 @@ import {
   type RelayClueItem,
   type RoomStateSnapshot,
 } from "../network/VillaNetworkClient";
+import { AuthProfileService, type SavedGuestProfile } from "../network/AuthProfileService";
 import type { RoomPromptTarget, VillaRoomScene } from "../scenes/VillaRoomScene";
 import { MissionOverlayController } from "./MissionOverlay";
 import {
@@ -52,6 +53,8 @@ import {
   renderIntroOverlay,
   renderStoryJournalModal,
 } from "./StoryOverlay";
+import { ACHIEVEMENT_DEFS } from "@ene/mission-configs";
+import type { PlayerHistoryResponse } from "@ene/shared-types";
 
 type ScreenName = "welcome" | "room_setup" | "character_select" | "lobby" | "living_room";
 type RoomSetupMode = "create" | "join";
@@ -101,10 +104,15 @@ function saveProfile(profile: LocalProfile): void {
 
 export class EneUIApp {
   private readonly network = new VillaNetworkClient();
+  private readonly auth = new AuthProfileService(this.network.getHttpApiUrl());
   private screen: ScreenName = "welcome";
   private roomSetupMode: RoomSetupMode = "create";
   private playMode: "online" | "solo" = "online";
   private profile: LocalProfile = loadOrCreateProfile();
+  private savedProfile: SavedGuestProfile;
+  private playerHistory: PlayerHistoryResponse | null = null;
+  private linkStatusMessage = "";
+  private feedbackMessage = "";
   private roomSnapshot: RoomStateSnapshot | null = null;
   private chatMessages: ChatMessagePayload[] = [];
   private connectionStatus: ConnectionStatus = "disconnected";
@@ -115,7 +123,7 @@ export class EneUIApp {
   private isBusy = false;
   private previewAnim: CharacterAnimationState = "wave";
   private previewRaf: number | null = null;
-  private openModal: "none" | "how_to_play" | "settings" | "journal" = "none";
+  private openModal: "none" | "how_to_play" | "settings" | "journal" | "profile" | "feedback" = "none";
   private introVisible = false;
   private introSlideIndex = 0;
   private relayClues: RelayClueItem[] = [];
@@ -144,6 +152,34 @@ export class EneUIApp {
     private readonly uiRoot: HTMLElement,
     private readonly game: Phaser.Game
   ) {
+    // Load persistent guest identity & saved audio preferences immediately
+    this.savedProfile = this.auth.loadLocalProfile();
+    this.profile = {
+      playerId: this.savedProfile.playerId,
+      displayName: this.savedProfile.displayName,
+      characterId: this.savedProfile.characterId,
+      outfitId: this.savedProfile.outfitId,
+      accessoryId: this.savedProfile.accessoryId,
+    };
+    audioManager.setMusicEnabled(this.savedProfile.preferences.musicEnabled);
+    audioManager.setSfxEnabled(this.savedProfile.preferences.sfxEnabled);
+    audioManager.setVolume(this.savedProfile.preferences.volume);
+
+    // Upgrade to Supabase Anonymous Auth seamlessly if env vars are configured
+    void this.auth.ensureGuestSession().then((synced) => {
+      this.savedProfile = synced;
+      this.profile = {
+        playerId: synced.playerId,
+        displayName: synced.displayName,
+        characterId: synced.characterId,
+        outfitId: synced.outfitId,
+        accessoryId: synced.accessoryId,
+      };
+      audioManager.setMusicEnabled(synced.preferences.musicEnabled);
+      audioManager.setSfxEnabled(synced.preferences.sfxEnabled);
+      audioManager.setVolume(synced.preferences.volume);
+    });
+
     // Auto-fill join code when opened via invitation link `?room=ABCDEF`
     const params = new URLSearchParams(window.location.search);
     const inviteCode = params.get("room");
@@ -755,6 +791,10 @@ export class EneUIApp {
           ? (this.roomSnapshot?.unlockedClues ?? [])
           : Array.from(this.soloClues);
       this.uiRoot.appendChild(renderStoryJournalModal(clues, this.getStoryCallbacks()));
+    } else if (this.openModal === "profile") {
+      this.uiRoot.appendChild(this.renderProfileModal());
+    } else if (this.openModal === "feedback") {
+      this.uiRoot.appendChild(this.renderFeedbackModal());
     }
 
     if (this.toastText) {
@@ -775,6 +815,7 @@ export class EneUIApp {
       <div class="ene-welcome-topbar">
         <div class="ene-badge-pill">🏡 Episode 1 · The Seventh Guest</div>
         <div style="display:flex; gap:8px;">
+          <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-profile">👤 Profile</button>
           <button class="ene-btn ene-btn-ghost ene-btn-sm interactive" id="btn-sound">
             ${audioManager.isMusicEnabled() ? "🔊 Music On" : "🔇 Muted"}
           </button>
@@ -801,9 +842,20 @@ export class EneUIApp {
       </div>
     `;
 
+    el.querySelector("#btn-profile")?.addEventListener("click", () => {
+      audioManager.unlock();
+      this.openModal = "profile";
+      this.linkStatusMessage = "";
+      this.render();
+      void this.auth.fetchHistory(this.profile.playerId).then((hist) => {
+        this.playerHistory = hist;
+        if (this.openModal === "profile") this.render();
+      });
+    });
     el.querySelector("#btn-sound")?.addEventListener("click", () => {
       audioManager.unlock();
       audioManager.setMusicEnabled(!audioManager.isMusicEnabled());
+      this.persistPreferences();
       audioManager.playPop();
       this.render();
     });
@@ -1099,6 +1151,7 @@ export class EneUIApp {
     wrap.querySelector("#btn-confirm-char")?.addEventListener("click", () => {
       this.profile.displayName = sanitizeDisplayName(nameEl?.value ?? this.profile.displayName);
       saveProfile(this.profile);
+      this.persistProfileToAuth();
       audioManager.playChime();
       if (this.playMode === "online") {
         this.network.sendProfile({
@@ -1703,6 +1756,11 @@ export class EneUIApp {
         this.introSlideIndex = 0;
         this.refreshStoryOverlay();
       },
+      onOpenFeedback: () => {
+        this.feedbackMessage = "";
+        this.openModal = "feedback";
+        this.render();
+      },
       onTriggerSurpriseTest:
         this.playMode === "online"
           ? () => this.network.sendTriggerSurprise()
@@ -1938,15 +1996,206 @@ export class EneUIApp {
     bd.querySelector("#set-music")?.addEventListener("click", () => {
       audioManager.unlock();
       audioManager.setMusicEnabled(!audioManager.isMusicEnabled());
+      this.persistPreferences();
       this.render();
     });
     bd.querySelector("#set-sfx")?.addEventListener("click", () => {
       audioManager.setSfxEnabled(!audioManager.isSfxEnabled());
+      this.persistPreferences();
       this.render();
     });
     const vol = bd.querySelector("#set-vol") as HTMLInputElement;
     vol.addEventListener("input", () => {
       audioManager.setVolume(Number(vol.value) / 100);
+      this.persistPreferences();
+    });
+    return bd;
+  }
+
+  private persistPreferences(): void {
+    this.savedProfile.preferences = {
+      musicEnabled: audioManager.isMusicEnabled(),
+      sfxEnabled: audioManager.isSfxEnabled(),
+      volume: audioManager.getVolume(),
+    };
+    void this.auth.saveProfile(this.savedProfile);
+  }
+
+  private persistProfileToAuth(): void {
+    this.savedProfile = {
+      ...this.savedProfile,
+      playerId: this.profile.playerId,
+      displayName: this.profile.displayName,
+      characterId: this.profile.characterId,
+      outfitId: this.profile.outfitId,
+      accessoryId: this.profile.accessoryId,
+    };
+    void this.auth.saveProfile(this.savedProfile);
+  }
+
+  private renderProfileModal(): HTMLElement {
+    const bd = document.createElement("div");
+    bd.className = "ene-modal-backdrop";
+    const avatarUrl = renderCharacterAvatarDataUrl(
+      this.profile.characterId,
+      this.profile.outfitId,
+      this.profile.accessoryId,
+      72
+    );
+    const achList = this.playerHistory?.achievements ?? [];
+    const sessList = this.playerHistory?.sessions ?? [];
+    const modeLabel =
+      this.auth.getAuthMode() === "supabase" ? "Supabase Auth Connected" : "Local Guest Mode";
+
+    bd.innerHTML = `
+      <div class="ene-card interactive" style="max-width:580px;">
+        <div class="ene-card-header">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <img src="${avatarUrl}" width="56" height="56" alt="Avatar" style="border-radius:14px; background:#f5e2c0; border:2px solid var(--ene-border);" />
+            <div>
+              <h2 class="ene-card-title">${escapeHtml(this.profile.displayName)}</h2>
+              <span class="ene-meta-pill">${escapeHtml(modeLabel)}</span>
+            </div>
+          </div>
+          <button class="ene-btn ene-btn-cream ene-btn-sm" id="prof-close">✕</button>
+        </div>
+
+        <div class="ene-field">
+          <label class="ene-label">Career Achievements (${achList.length})</label>
+          <div class="ene-role-list">
+            ${
+              achList.length > 0
+                ? achList
+                    .map((a) => {
+                      const def = ACHIEVEMENT_DEFS[a.achievementType];
+                      return `<span class="ene-role-chip">${def?.symbol ?? "🏅"} ${escapeHtml(def?.title ?? a.achievementType)}</span>`;
+                    })
+                    .join("")
+                : `<span class="ene-subtitle">Complete an episode with friends to earn your first badge!</span>`
+            }
+          </div>
+        </div>
+
+        <div class="ene-field">
+          <label class="ene-label">Recent Sessions (${sessList.length})</label>
+          <div style="display:flex; flex-direction:column; gap:6px; max-height:130px; overflow-y:auto;">
+            ${
+              sessList.length > 0
+                ? sessList
+                    .map(
+                      (s) => `
+                  <div style="background:#fff; border:1.5px solid var(--ene-border); border-radius:12px; padding:7px 12px; display:flex; justify-content:space-between; font-size:0.82rem;">
+                    <strong>Villa ${escapeHtml(s.roomCode)} · ${escapeHtml(s.status)}</strong>
+                    <span>${s.endingChoice ? (s.endingChoice === "take_treasure" ? "💎 Treasure" : "🚪 Tomorrow") : `${s.cluesUnlocked}/3 clues`}</span>
+                  </div>`
+                    )
+                    .join("")
+                : `<span class="ene-subtitle">No recorded sessions yet.</span>`
+            }
+          </div>
+        </div>
+
+        <div class="ene-field" style="padding-top:10px; border-top:1.5px dashed var(--ene-border);">
+          <label class="ene-label" for="prof-email">Link Email Account (Optional)</label>
+          ${
+            this.auth.getAuthMode() === "supabase"
+              ? `<div style="display:flex; gap:8px;">
+                   <input class="ene-input" id="prof-email" type="email" placeholder="you@example.com" />
+                   <button class="ene-btn ene-btn-sage ene-btn-sm" id="prof-link">Link</button>
+                 </div>`
+              : `<p class="ene-subtitle" style="margin:0; font-size:0.82rem;">Running in local guest mode. Configure <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to enable cloud email account linking.</p>`
+          }
+          ${this.linkStatusMessage ? `<div class="ene-info" style="margin-top:8px;">${escapeHtml(this.linkStatusMessage)}</div>` : ""}
+        </div>
+
+        <button class="ene-btn ene-btn-primary" id="prof-ok" style="width:100%;">Done</button>
+      </div>
+    `;
+
+    const close = () => {
+      this.openModal = "none";
+      this.render();
+    };
+    bd.querySelector("#prof-close")?.addEventListener("click", close);
+    bd.querySelector("#prof-ok")?.addEventListener("click", close);
+    bd.querySelector("#prof-link")?.addEventListener("click", async () => {
+      const emailEl = bd.querySelector("#prof-email") as HTMLInputElement | null;
+      const res = await this.auth.linkEmailAccount(emailEl?.value ?? "");
+      this.linkStatusMessage = res.message;
+      this.render();
+    });
+    return bd;
+  }
+
+  private renderFeedbackModal(): HTMLElement {
+    const bd = document.createElement("div");
+    bd.className = "ene-modal-backdrop";
+    bd.innerHTML = `
+      <div class="ene-card interactive" style="max-width:520px;">
+        <div class="ene-card-header">
+          <div>
+            <h2 class="ene-card-title">How Was Tonight's Session?</h2>
+            <p class="ene-subtitle">Anonymous product feedback — private chat messages are never recorded.</p>
+          </div>
+          <button class="ene-btn ene-btn-cream ene-btn-sm" id="fb-close">✕</button>
+        </div>
+        ${this.feedbackMessage ? `<div class="ene-info">${escapeHtml(this.feedbackMessage)}</div>` : ""}
+        <form id="fb-form">
+          <div class="ene-field">
+            <label class="ene-label">1. Favourite activity?</label>
+            <select class="ene-input" id="fb-fav">
+              <option>The Impossible Dinner (Kitchen)</option>
+              <option>The Photograph That Never Happened (Bedroom)</option>
+              <option>The Garden of Living Drawings (Garden)</option>
+              <option>The Six Keys of Time (Finale)</option>
+              <option>Hanging out & Surprise Events</option>
+            </select>
+          </div>
+          <div class="ene-field">
+            <label class="ene-label">2. Least fun activity?</label>
+            <input class="ene-input" id="fb-boring" placeholder="Optional..." />
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="ene-field">
+              <label class="ene-label">3. Was everyone involved?</label>
+              <select class="ene-input" id="fb-involved"><option>Yes!</option><option>Mostly</option><option>Not really</option></select>
+            </div>
+            <div class="ene-field">
+              <label class="ene-label">4. Easy to understand?</label>
+              <select class="ene-input" id="fb-easy"><option>Yes!</option><option>Mostly</option><option>Confusing</option></select>
+            </div>
+          </div>
+          <div class="ene-field">
+            <label class="ene-label">5. Would you play another ENE night?</label>
+            <select class="ene-input" id="fb-again"><option>Definitely!</option><option>Maybe</option><option>No</option></select>
+          </div>
+          <div class="ene-field">
+            <label class="ene-label">6. Suggestions</label>
+            <textarea class="ene-input" id="fb-sug" rows="2" maxlength="600" placeholder="Ideas for Episode 2..."></textarea>
+          </div>
+          <button class="ene-btn ene-btn-primary" type="submit" style="width:100%;">Send Feedback</button>
+        </form>
+      </div>
+    `;
+
+    const close = () => {
+      this.openModal = "none";
+      this.render();
+    };
+    bd.querySelector("#fb-close")?.addEventListener("click", close);
+    bd.querySelector("#fb-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await this.auth.submitFeedback({
+        playerId: this.profile.playerId,
+        favouriteActivity: (bd.querySelector("#fb-fav") as HTMLSelectElement).value,
+        mostBoringActivity: (bd.querySelector("#fb-boring") as HTMLInputElement).value,
+        everyoneInvolved: (bd.querySelector("#fb-involved") as HTMLSelectElement).value,
+        easyToUnderstand: (bd.querySelector("#fb-easy") as HTMLSelectElement).value,
+        wouldPlayAgain: (bd.querySelector("#fb-again") as HTMLSelectElement).value,
+        suggestions: (bd.querySelector("#fb-sug") as HTMLTextAreaElement).value,
+      });
+      this.feedbackMessage = res.message;
+      this.render();
     });
     return bd;
   }

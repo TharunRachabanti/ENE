@@ -2,9 +2,10 @@ import cors from "cors";
 import express from "express";
 import { defineRoom, defineServer } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { ENE_CONSTANTS, type RoomLookupResponse } from "@ene/shared-types";
+import { ENE_CONSTANTS, type RoomLookupResponse, type SessionFeedbackSubmission } from "@ene/shared-types";
 import { isValidRoomCode, normalizeRoomCode } from "@ene/utilities";
 import { VillaRoom, lookupRoomByCode } from "./rooms/VillaRoom.js";
+import { persistenceService } from "./persistence/PersistenceService.js";
 
 const PORT = Number(process.env.PORT ?? 2567);
 const allowedOrigins = (
@@ -47,10 +48,50 @@ export const server = defineServer({
       res.json({
         ok: true,
         service: "ene-multiplayer-server",
-        version: "0.1.0",
+        version: "0.2.0",
+        persistenceMode: persistenceService.getMode(),
         maxPlayersPerRoom: ENE_CONSTANTS.MAX_PLAYERS,
         timestamp: new Date().toISOString(),
       });
+    });
+
+    app.get("/api/players/:playerId/history", async (req, res) => {
+      const playerId = String(req.params.playerId ?? "").trim();
+      if (playerId.length < 2) {
+        res.status(400).json({ error: "Invalid playerId." });
+        return;
+      }
+      try {
+        const history = await persistenceService.getPlayerHistory(playerId);
+        res.json(history);
+      } catch (err) {
+        console.warn("[ENE] history lookup failed:", err);
+        res.status(500).json({ error: "Unable to load player history." });
+      }
+    });
+
+    app.post("/api/feedback", async (req, res) => {
+      const body = req.body as Partial<SessionFeedbackSubmission> | undefined;
+      if (!body || typeof body.playerId !== "string" || body.playerId.trim().length < 2) {
+        res.status(400).json({ error: "Missing playerId." });
+        return;
+      }
+      try {
+        await persistenceService.saveFeedback({
+          sessionId: typeof body.sessionId === "string" ? body.sessionId : undefined,
+          playerId: body.playerId,
+          favouriteActivity: String(body.favouriteActivity ?? ""),
+          mostBoringActivity: String(body.mostBoringActivity ?? ""),
+          everyoneInvolved: String(body.everyoneInvolved ?? ""),
+          easyToUnderstand: String(body.easyToUnderstand ?? ""),
+          wouldPlayAgain: String(body.wouldPlayAgain ?? ""),
+          suggestions: String(body.suggestions ?? ""),
+        });
+        res.json({ ok: true });
+      } catch (err) {
+        console.warn("[ENE] feedback save failed:", err);
+        res.status(500).json({ error: "Unable to save feedback." });
+      }
     });
 
     app.get("/api/rooms/:code", (req, res) => {

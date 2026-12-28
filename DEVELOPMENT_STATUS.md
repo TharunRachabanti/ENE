@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-28
 
-## Current Milestone: Phase 4 — Story Episode 1: "The Seventh Guest" (Completed)
+## Current Milestone: Phase 5 — Persistence & Auth (Completed)
 
 ### Completed Features
 
@@ -58,8 +58,17 @@ Last updated: 2026-12-28
   - **Achievements & Downloadable Group Memory Card**: Fair session calculation across all 7 awards (`Master Chef`, `Detective`, `Artist`, `Team Hero`, `Laughing Legend`, `Explorer`, `Best Communicator`) + Canvas-generated PNG **Group Memory Card** (`MemoryCardGenerator.ts`) with player avatars, date, clues, ending, and awards + **Play Again** full episode reset.
 - [x] 20/20 unit tests passing + live 6-player full-episode WebSocket smoke test (Lobby → Intro → Surprise Event + Active-Mission Guard → 3 Missions → Six Keys Finale → Vote → 7 Achievements → Play Again reset).
 
+#### Phase 5: Persistence, Guest Auth & Feedback
+- [x] Idempotent PostgreSQL/Supabase migration (`database/migrations/001_initial_schema.sql`) covering all 9 tables (`profiles`, `game_sessions`, `session_players`, `mission_results`, `clue_collections`, `achievements`, `memory_cards`, `friends`, `session_feedback`) with strict **Row Level Security (RLS)** enabled on every table and zero live coordinate storage.
+- [x] Installed verified `@supabase/supabase-js@^2.121.0` in server and client.
+- [x] Server-side `PersistenceService` (`apps/multiplayer-server/src/persistence/PersistenceService.ts`) with automatic non-fatal local in-memory fallback when Supabase credentials are absent.
+- [x] Non-blocking lifecycle hooks inside `VillaRoom` (`game_sessions`, `session_players`, `clue_collections`, `mission_results`, `achievements`, `memory_cards`).
+- [x] Express endpoints: `GET /api/players/:playerId/history`, `POST /api/feedback`, and `persistenceMode` reported in `GET /health`.
+- [x] Client `AuthProfileService` (`apps/game-client/src/network/AuthProfileService.ts`) supporting Supabase Anonymous Auth + profile/preferences sync + optional email account linking, with automatic `localStorage` fallback.
+- [x] **Profile & History modal** on Welcome screen + **6-question Post-Session Feedback form** on Final Results (zero private chat recording).
+- [x] 24/24 unit tests passing + live fallback smoke test verified (`persistenceMode: "local"`, 1 completed session + 7 achievements persisted & fetched via HTTP, feedback accepted).
+
 ### Pending / Remaining Phases
-- **Phase 5 — Persistence:** Supabase Auth (guest/anonymous + linking), PostgreSQL migrations, RLS policies, achievements, session history, group memory cards.
 - **Phase 6 — Mobile & Browser Packaging:** PWA manifest, Capacitor Android/iOS setup, Cloudflare Pages + Colyseus Cloud deployment configs.
 - **Phase 7 — QA & Beta Release:** 6-device stress test, low-end device profiling, security audit, Sentry & PostHog integration.
 
