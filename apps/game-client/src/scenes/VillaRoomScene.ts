@@ -41,11 +41,13 @@ interface PlayerEntity {
   activeEmote: EmoteId | "";
   emoteUntil: number;
   seatedAtId: string;
+  voiceSpeaking: boolean;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   textureKey: string;
   container: Phaser.GameObjects.Container;
   sprite: Phaser.GameObjects.Image;
+  speakingRing: Phaser.GameObjects.Ellipse;
   nameTag: Phaser.GameObjects.Text;
   emoteBubble: Phaser.GameObjects.Container;
   emoteText: Phaser.GameObjects.Text;
@@ -473,6 +475,7 @@ export class VillaRoomScene extends Phaser.Scene {
         entity.seatedAtId = p.seatedAtId;
         entity.activeEmote = p.activeEmote;
         entity.emoteUntil = p.emoteUntil;
+        entity.voiceSpeaking = Boolean(p.voiceSpeaking);
 
         if (!isLocal) {
           entity.facing = p.facing;
@@ -638,6 +641,14 @@ export class VillaRoomScene extends Phaser.Scene {
 
       entity.container.setPosition(entity.x, entity.y);
       entity.container.setDepth(20 + entity.y * 0.02);
+
+      // Subtle animated speaking ring / soundwave under speaking avatars
+      if (entity.voiceSpeaking) {
+        const pulse = 1 + Math.sin(this.elapsed * 14) * 0.14;
+        entity.speakingRing.setVisible(true).setScale(pulse).setAlpha(0.75 + Math.sin(this.elapsed * 14) * 0.2);
+      } else {
+        entity.speakingRing.setVisible(false);
+      }
 
       // Silly sparkle transformation scale bounce during surprise event
       if (this.activeSurprise?.id === "silly_transform" && Date.now() < this.activeSurprise.endsAt) {
@@ -845,6 +856,12 @@ export class VillaRoomScene extends Phaser.Scene {
 
     const container = this.add.container(p.x, p.y).setDepth(20 + p.y * 0.02);
 
+    const speakingRing = this.add
+      .ellipse(0, 2, 58, 22, 0x4f9b78, 0.22)
+      .setVisible(false);
+    speakingRing.setStrokeStyle(3, 0x62d49a, 0.95);
+    container.add(speakingRing);
+
     if (isLocal) {
       const ring = this.add.ellipse(0, 2, 48, 17, 0xf6c15b, 0.36);
       ring.setStrokeStyle(2.5, 0xfff3c4, 0.9);
@@ -891,11 +908,13 @@ export class VillaRoomScene extends Phaser.Scene {
       activeEmote: p.activeEmote,
       emoteUntil: p.emoteUntil,
       seatedAtId: p.seatedAtId,
+      voiceSpeaking: Boolean(p.voiceSpeaking),
       canvas,
       ctx,
       textureKey,
       container,
       sprite,
+      speakingRing,
       nameTag,
       emoteBubble,
       emoteText,

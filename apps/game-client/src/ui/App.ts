@@ -33,6 +33,7 @@ import {
 } from "@ene/shared-types";
 import { isValidRoomCode, normalizeRoomCode, sanitizeDisplayName } from "@ene/utilities";
 import { audioManager } from "../audio/AudioManager";
+import { VoiceManager } from "../audio/VoiceManager";
 import {
   drawCharacterOnCanvas,
   renderCharacterAvatarDataUrl,
@@ -107,6 +108,7 @@ function saveProfile(profile: LocalProfile): void {
 export class EneUIApp {
   private readonly network = new VillaNetworkClient();
   private readonly auth = new AuthProfileService(this.network.getHttpApiUrl());
+  private readonly voice: VoiceManager;
   private screen: ScreenName = "welcome";
   private roomSetupMode: RoomSetupMode = "create";
   private playMode: "online" | "solo" = "online";
@@ -189,6 +191,32 @@ export class EneUIApp {
     });
 
     // Auto-fill join code when opened via invitation link `?room=ABCDEF`
+    this.voice = new VoiceManager({
+      sendJoin: () => this.network.sendVoiceJoin(),
+      sendLeave: () => this.network.sendVoiceLeave(),
+      sendMuteState: (muted) => this.network.sendVoiceMuteState(muted),
+      sendSpeakingState: (speaking) => this.network.sendVoiceSpeaking(speaking),
+      sendSignal: (msg) => this.network.sendVoiceSignal(msg),
+      getPlayers: () => this.roomSnapshot?.players ?? [],
+      getLocalSessionId: () => this.network.getSessionId(),
+      getMutedBlockList: () => this.mutedSessionIds,
+      isFinaleOverrideActive: () => {
+        const stage = this.roomSnapshot?.finale?.stage;
+        return stage === "six_keys" || stage === "vote" || stage === "results";
+      },
+      onStatusChange: () => this.updateVoiceControlsDOM(),
+    });
+
+    // Desktop shortcut: `M` toggles mic mute while in voice chat (ignored while typing)
+    window.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() !== "m") return;
+      const tag = document.activeElement?.tagName.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (this.voice.isJoined()) {
+        this.voice.toggleMute();
+      }
+    });
+
     const params = new URLSearchParams(window.location.search);
     const inviteCode = params.get("room");
     if (inviteCode) {
@@ -248,6 +276,9 @@ export class EneUIApp {
         this.relayClues = clues;
         this.refreshStoryOverlay();
       },
+      onVoicePeerJoined: (sid) => this.voice.handlePeerJoined(sid),
+      onVoicePeerLeft: (sid) => this.voice.handlePeerLeft(sid),
+      onVoiceSignal: (msg) => void this.voice.handleSignal(msg),
       onServerError: (message) => {
         this.errorMessage = message;
         this.showToast(message);
@@ -752,6 +783,7 @@ export class EneUIApp {
     }
     this.soloMission = null;
     this.missionOverlay = null;
+    this.voice.leaveVoice();
     if (this.playMode === "online" && this.network.isConnected()) {
       await this.network.leaveRoom();
     }
@@ -1428,6 +1460,7 @@ export class EneUIApp {
           <div class="ene-hud-pill" id="hud-player-count">${icon("users", 14)} ${count}/${ENE_CONSTANTS.MAX_PLAYERS} · ${escapeHtml(roomName)}</div>
           <button class="ene-btn ene-btn-primary ene-btn-sm interactive" id="hud-mission-btn" style="display:none; min-height:32px; padding:4px 12px;"></button>
           <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-clues-pill" style="min-height:32px; padding:4px 12px;">${icon("journal", 14)} Story (0/3)</button>
+          ${isOnline ? `<span id="hud-voice-slot" style="display:inline-flex; gap:5px; align-items:center;"></span>` : ""}
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
           <div class="ene-hud-pill-group">
@@ -1565,6 +1598,7 @@ export class EneUIApp {
       this.updatePromptDOM();
       this.updateMiniMapDOM();
       this.updateMissionBadgeDOM();
+      this.updateVoiceControlsDOM();
       this.refreshMissionOverlay();
       this.refreshStoryOverlay();
     }, 0);
@@ -1759,6 +1793,68 @@ export class EneUIApp {
       )
       .join("");
     log.scrollTop = log.scrollHeight;
+  }
+
+  private updateVoiceControlsDOM(): void {
+    const slot = this.uiRoot.querySelector("#hud-voice-slot");
+    if (!slot || this.playMode !== "online") return;
+    slot.innerHTML = "";
+
+    if (!this.voice.isJoined()) {
+      const joinBtn = document.createElement("button");
+      joinBtn.className = "ene-btn ene-btn-sage ene-btn-sm interactive";
+      joinBtn.style.minHeight = "30px";
+      joinBtn.style.padding = "4px 11px";
+      joinBtn.innerHTML = `${icon("headphones", 14)} Join Voice`;
+      joinBtn.addEventListener("click", async () => {
+        audioManager.unlock();
+        const res = await this.voice.joinVoice();
+        if (!res.ok) {
+          this.showToast(res.error ?? "Voice chat unavailable.");
+        } else {
+          this.showToast("Voice connected — walk closer to hear friends in stereo!");
+        }
+        this.updateVoiceControlsDOM();
+      });
+      slot.appendChild(joinBtn);
+      return;
+    }
+
+    const muted = this.voice.isMuted();
+    const muteBtn = document.createElement("button");
+    muteBtn.className = `ene-btn ene-btn-sm interactive ${muted ? "ene-btn-cream" : "ene-btn-sage"}`;
+    muteBtn.style.minHeight = "30px";
+    muteBtn.style.padding = "4px 10px";
+    muteBtn.title = muted ? "Unmute microphone (M)" : "Mute microphone (M)";
+    muteBtn.innerHTML = `${icon(muted ? "micOff" : "micOn", 14)} ${muted ? "Muted" : "Mic On"}`;
+    muteBtn.addEventListener("click", () => {
+      this.voice.toggleMute();
+    });
+
+    const intercomOn = this.voice.isIntercomOn();
+    const modeBtn = document.createElement("button");
+    modeBtn.className = `ene-btn ene-btn-sm interactive ${intercomOn ? "ene-btn-primary" : "ene-btn-cream"}`;
+    modeBtn.style.minHeight = "30px";
+    modeBtn.style.padding = "4px 10px";
+    modeBtn.title = "Switch between room proximity audio and all-villa intercom";
+    modeBtn.innerHTML = `${icon("radio", 14)} ${intercomOn ? "Intercom" : "Room"}`;
+    modeBtn.addEventListener("click", () => {
+      const on = this.voice.toggleIntercom();
+      this.showToast(on ? "All-Villa Intercom ON — everyone hears you." : "Proximity Room Audio ON.");
+    });
+
+    const leaveBtn = document.createElement("button");
+    leaveBtn.className = "ene-btn ene-btn-cream ene-btn-sm interactive";
+    leaveBtn.style.minHeight = "30px";
+    leaveBtn.style.padding = "4px 8px";
+    leaveBtn.title = "Leave voice chat";
+    leaveBtn.innerHTML = icon("close", 13);
+    leaveBtn.addEventListener("click", () => {
+      this.voice.leaveVoice();
+      this.showToast("Left voice chat.");
+    });
+
+    slot.append(muteBtn, modeBtn, leaveBtn);
   }
 
   private updateHudCountDOM(): void {

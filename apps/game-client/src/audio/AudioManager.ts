@@ -12,6 +12,7 @@ export class AudioManager {
   private musicEnabled = true;
   private sfxEnabled = true;
   private volume = 0.5;
+  private duckFactor = 1;
   private step = 0;
 
   private customBgm: HTMLAudioElement | null = null;
@@ -130,8 +131,20 @@ export class AudioManager {
 
   setVolume(value: number): void {
     this.volume = Math.max(0, Math.min(1, value));
+    this.applyCustomBgmVolume();
+  }
+
+  /** Smoothly ducks background music (~40% lower) when friends are speaking on voice chat. */
+  setDucking(active: boolean): void {
+    const target = active ? 0.58 : 1;
+    if (this.duckFactor === target) return;
+    this.duckFactor = target;
+    this.applyCustomBgmVolume();
+  }
+
+  private applyCustomBgmVolume(): void {
     if (this.customBgm && this.musicEnabled) {
-      this.customBgm.volume = this.volume * 0.55;
+      this.customBgm.volume = this.volume * 0.55 * this.duckFactor;
     }
   }
 
@@ -234,7 +247,7 @@ export class AudioManager {
 
       // Plucked acoustic guitar string (warm filtered triangle)
       const note = bar.guitar[beat];
-      this.playPluck(this.ctx, note, now, 0.42, 0.045 * this.volume, 1500);
+      this.playPluck(this.ctx, note, now, 0.42, 0.045 * this.volume * this.duckFactor, 1500);
 
       // Warm bass on beats 0 and 4
       if (beat === 0 || beat === 4) {
@@ -243,14 +256,14 @@ export class AudioManager {
           beat === 0 ? bar.bass : bar.bass * 1.5,
           now,
           0.65,
-          0.055 * this.volume,
+          0.055 * this.volume * this.duckFactor,
           420
         );
       }
 
       // Soft acoustic body rim/shaker tap on offbeats
       if (beat === 2 || beat === 6) {
-        this.playSoftTick(this.ctx, now, 0.018 * this.volume);
+        this.playSoftTick(this.ctx, now, 0.018 * this.volume * this.duckFactor);
       }
     }, 290); // ~103 BPM relaxed road-trip bounce
   }

@@ -22,6 +22,9 @@ export const PlayerState = schema(
     activeEmote: t.string().default(""),
     emoteUntil: t.float64().default(0),
     seatedAtId: t.string().default(""),
+    voiceJoined: t.boolean().default(false),
+    voiceMuted: t.boolean().default(true),
+    voiceSpeaking: t.boolean().default(false),
     lastInputSeq: t.uint32().default(0),
   },
   "PlayerState"

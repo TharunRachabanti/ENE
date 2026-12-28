@@ -155,6 +155,9 @@ export interface PlayerSnapshot {
   activeEmote: EmoteId | "";
   emoteUntil: number;
   seatedAtId: string;
+  voiceJoined?: boolean;
+  voiceMuted?: boolean;
+  voiceSpeaking?: boolean;
 }
 
 export interface ChatMessagePayload {

@@ -47,7 +47,11 @@ export type IconName =
   | "mail"
   | "chef"
   | "brush"
-  | "eye";
+  | "eye"
+  | "micOn"
+  | "micOff"
+  | "headphones"
+  | "radio";
 
 const PATHS: Record<IconName, string> = {
   play: `<polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="currentColor" stroke-width="1.6"/>`,
@@ -94,6 +98,10 @@ const PATHS: Record<IconName, string> = {
   chef: `<path d="M6 14v5h12v-5"/><path d="M7 14a4 4 0 0 1-1-7.8A4.5 4.5 0 0 1 12 4a4.5 4.5 0 0 1 6 2.2A4 4 0 0 1 17 14"/>`,
   brush: `<path d="M18 3l3 3-9.5 9.5L8 16l.5-3.5z"/><path d="M8 16c-2 0-3.5 1.5-4 4 2.5-.5 4-2 4-4z"/>`,
   eye: `<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>`,
+  micOn: `<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8.5" y1="21" x2="15.5" y2="21"/>`,
+  micOff: `<line x1="3" y1="3" x2="21" y2="21"/><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 9.4V6a3 3 0 0 0-5.9-.7"/><path d="M5 11a7 7 0 0 0 11.9 5"/><line x1="12" y1="18" x2="12" y2="21"/>`,
+  headphones: `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4" height="6.5" rx="2"/><rect x="17" y="13.5" width="4" height="6.5" rx="2"/>`,
+  radio: `<circle cx="12" cy="12" r="2.5"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.2 5.2a9.5 9.5 0 0 0 0 13.6M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/>`,
 };
 
 export function icon(name: IconName, size = 16, className = ""): string {

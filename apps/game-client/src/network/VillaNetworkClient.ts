@@ -77,6 +77,9 @@ export interface VillaNetworkListeners {
   onMissionDrawStroke?: (payload: { missionId: MissionId; stroke: DrawStrokePayload }) => void;
   onSurpriseEvent?: (event: SurpriseEventSnapshot) => void;
   onFinaleClues?: (clues: RelayClueItem[]) => void;
+  onVoicePeerJoined?: (sessionId: string) => void;
+  onVoicePeerLeft?: (sessionId: string) => void;
+  onVoiceSignal?: (msg: { fromSessionId: string; signalType: "offer" | "answer" | "ice"; payload: unknown }) => void;
   onServerError?: (message: string) => void;
   onStatusChange?: (status: ConnectionStatus, detail?: string) => void;
   onLeave?: (code: number) => void;
@@ -299,6 +302,26 @@ export class VillaNetworkClient {
     this.room?.send("trigger_surprise_event", { index });
   }
 
+  sendVoiceJoin(): void {
+    this.room?.send("voice_join");
+  }
+
+  sendVoiceLeave(): void {
+    this.room?.send("voice_leave");
+  }
+
+  sendVoiceMuteState(muted: boolean): void {
+    this.room?.send("voice_mute_state", { muted });
+  }
+
+  sendVoiceSpeaking(speaking: boolean): void {
+    this.room?.send("voice_speaking", { speaking });
+  }
+
+  sendVoiceSignal(msg: { targetSessionId: string; signalType: "offer" | "answer" | "ice"; payload: unknown }): void {
+    this.room?.send("voice_signal", msg);
+  }
+
   async leaveRoom(): Promise<void> {
     if (this.room) {
       const active = this.room;
@@ -359,6 +382,9 @@ export class VillaNetworkClient {
           activeEmote: (p.activeEmote as EmoteId | "") ?? "",
           emoteUntil: Number(p.emoteUntil ?? 0),
           seatedAtId: String(p.seatedAtId ?? ""),
+          voiceJoined: Boolean(p.voiceJoined),
+          voiceMuted: p.voiceMuted !== false,
+          voiceSpeaking: Boolean(p.voiceSpeaking),
         });
       });
     }
@@ -475,6 +501,18 @@ export class VillaNetworkClient {
     room.onMessage("finale_clues", (payload: { clues: RelayClueItem[] }) => {
       this.listeners.onFinaleClues?.(payload?.clues ?? []);
     });
+    room.onMessage("voice_peer_joined", (payload: { sessionId: string }) => {
+      if (payload?.sessionId) this.listeners.onVoicePeerJoined?.(payload.sessionId);
+    });
+    room.onMessage("voice_peer_left", (payload: { sessionId: string }) => {
+      if (payload?.sessionId) this.listeners.onVoicePeerLeft?.(payload.sessionId);
+    });
+    room.onMessage(
+      "voice_signal",
+      (payload: { fromSessionId: string; signalType: "offer" | "answer" | "ice"; payload: unknown }) => {
+        if (payload?.fromSessionId) this.listeners.onVoiceSignal?.(payload);
+      }
+    );
     room.onMessage(
       "interaction_event",
       (event: { sessionId: string; objectId: string; feedback: string }) => {

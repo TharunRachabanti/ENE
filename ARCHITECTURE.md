@@ -79,3 +79,8 @@ Both `VillaRoom` (server-authoritative physics, door validation & interactions) 
 - **PWA Shell**: `manifest.webmanifest` + `sw.js` cache static assets while explicitly excluding WebSocket, `/matchmake`, `/api/*`, and cross-origin traffic.
 - **Capacitor 9 Wrapper**: `apps/game-client/capacitor.config.ts` (`com.ene.villa`) wraps the built `dist/` bundle directly for Android (`apps/game-client/android/`) and iOS (documented macOS/Xcode build flow).
 - **Production Targets**: Cloudflare Pages (`_redirects`, `_headers`) for the client and a multi-stage Node 24 Docker image (`apps/multiplayer-server/Dockerfile`) for the Colyseus server behind TLS `wss://`.
+
+## Spatial Proximity Voice Chat (WebRTC Audio Mesh)
+- **Signaling**: Existing Colyseus `VillaRoom` relays targeted SDP `offer`/`answer` and `ice` candidates strictly to `targetSessionId` (`voice_signal`) with zero extra infrastructure.
+- **Spatial Mixing**: `computeSpatialAudio()` (`@ene/utilities`) computes real-time gain & stereo pan from player coordinates and `currentRoom`, isolating different rooms automatically and overriding to centered 100% audio during `six_keys`/`vote`/`results` or manual **All-Villa Intercom**.
+- **Ducking & Safety**: Active speech detected via Web Audio `AnalyserNode` ducks `AudioManager` BGM (~40%). Players muted/blocked in the Safety modal are silenced immediately (`gain = 0`).

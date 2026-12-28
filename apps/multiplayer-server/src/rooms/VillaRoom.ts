@@ -226,6 +226,58 @@ export class VillaRoom extends Room<{ state: VillaState }> {
       this.tryFireSurpriseEvent(true, msg?.index);
     });
 
+    // Lightweight validated WebRTC audio-only mesh signaling
+    this.onMessage("voice_join", (client) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p) return;
+      p.voiceJoined = true;
+      p.voiceMuted = false;
+      p.voiceSpeaking = false;
+      this.broadcast("voice_peer_joined", { sessionId: client.sessionId }, { except: client });
+    });
+    this.onMessage("voice_leave", (client) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p) return;
+      p.voiceJoined = false;
+      p.voiceMuted = true;
+      p.voiceSpeaking = false;
+      this.broadcast("voice_peer_left", { sessionId: client.sessionId }, { except: client });
+    });
+    this.onMessage("voice_mute_state", (client, msg: { muted?: boolean }) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p) return;
+      p.voiceMuted = Boolean(msg?.muted);
+      if (p.voiceMuted) p.voiceSpeaking = false;
+    });
+    this.onMessage("voice_speaking", (client, msg: { speaking?: boolean }) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p) return;
+      p.voiceSpeaking = p.voiceJoined && !p.voiceMuted && Boolean(msg?.speaking);
+    });
+    this.onMessage(
+      "voice_signal",
+      (
+        client,
+        msg: {
+          targetSessionId?: string;
+          signalType?: "offer" | "answer" | "ice";
+          payload?: unknown;
+        }
+      ) => {
+        if (!msg || typeof msg.targetSessionId !== "string") return;
+        if (msg.signalType !== "offer" && msg.signalType !== "answer" && msg.signalType !== "ice") {
+          return;
+        }
+        const target = this.clients.find((c) => c.sessionId === msg.targetSessionId);
+        if (!target) return;
+        target.send("voice_signal", {
+          fromSessionId: client.sessionId,
+          signalType: msg.signalType,
+          payload: msg.payload,
+        });
+      }
+    );
+
     this.state.finaleJson = JSON.stringify(this.finaleRecord.snapshot);
 
     // Initialize all 3 cooperative villa missions cleanly in idle state
@@ -367,6 +419,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     this.state.players.delete(sessionId);
     this.playerInputs.delete(sessionId);
     this.lastTransitionAt.delete(sessionId);
+    this.broadcast("voice_peer_left", { sessionId });
     this.chatLimiter.clear(sessionId);
     this.emoteLimiter.clear(sessionId);
     this.interactLimiter.clear(sessionId);

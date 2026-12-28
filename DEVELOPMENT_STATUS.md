@@ -88,6 +88,13 @@ Last updated: 2026-12-28
   - [x] Full Episode replay (`Play Again` reset by transferred host) + `POST /api/reports`
 - [x] **Beta Release Checklist**: `docs/deployment/BETA_RELEASE_CHECKLIST.md` detailing env vars, Supabase migrations, first live 6-friend beta runbook, Definition of Done status, and V2 backlog.
 
+#### Post-V1 Enhancement: Real-Time Spatial Proximity Voice Chat
+- [x] WebRTC audio-only mesh signaled via Colyseus `VillaRoom` (`voice_join`, `voice_leave`, `voice_mute_state`, `voice_speaking`, targeted `voice_signal` SDP/ICE relay; automatic disconnect cleanup).
+- [x] Pure spatial audio math in `packages/utilities/src/spatial.ts` (`100%` within `140px`, smooth falloff to `18%` at `520px`, stereo pan `±0.75`, strict cross-room privacy mute, Intercom/Finale override, Safety Mute/Block respect).
+- [x] Client `VoiceManager.ts` using native `RTCPeerConnection` + Web Audio (`GainNode` + `StereoPannerNode` + `AnalyserNode`), optional `VITE_ICE_SERVERS_JSON`, automatic BGM ducking (~40%) when friends speak, and friendly HTTPS/mic-permission error messages.
+- [x] Custom SVG Voice HUD pill (`Join Voice`, `Mic On/Muted` with `M` desktop shortcut, `Room / Intercom` toggle) and live animated speaking rings around speaking avatars in `VillaRoomScene`.
+- [x] 29/29 unit tests passing (5 new spatial audio tests).
+
 ### Next Recommended Action
 1. Review [docs/deployment/BETA_RELEASE_CHECKLIST.md](./docs/deployment/BETA_RELEASE_CHECKLIST.md) and provision production hosting (Cloudflare Pages + Colyseus Cloud / Docker VPS + optional Supabase) when ready.
 2. Run your first live 6-friend beta session and track the primary metric: whether the group voluntarily books another ENE night within 7 days!
