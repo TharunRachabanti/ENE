@@ -6,6 +6,7 @@ import type {
   EndingChoice,
   PersistentAchievementRecord,
   PlayerHistoryResponse,
+  PlayerReportSubmission,
   SessionFeedbackSubmission,
   SessionHistorySummary,
 } from "@ene/shared-types";
@@ -60,6 +61,7 @@ export class PersistenceService {
   private readonly localClues = new Map<string, Set<string>>();
   private readonly localMissionResults: MissionResultInput[] = [];
   private readonly localFeedback: SessionFeedbackSubmission[] = [];
+  private readonly localReports: PlayerReportSubmission[] = [];
 
   constructor(
     url = process.env.SUPABASE_URL,
@@ -86,6 +88,10 @@ export class PersistenceService {
 
   getLocalFeedbackCount(): number {
     return this.localFeedback.length;
+  }
+
+  getLocalReportCount(): number {
+    return this.localReports.length;
   }
 
   async createSession(input: SessionStartInput): Promise<string> {
@@ -308,6 +314,32 @@ export class PersistenceService {
     }
 
     this.localFeedback.push(clean);
+  }
+
+  async savePlayerReport(input: PlayerReportSubmission): Promise<void> {
+    const clean: PlayerReportSubmission = {
+      reporterId: input.reporterId.slice(0, 80),
+      reportedPlayerId: input.reportedPlayerId.slice(0, 80),
+      reportedName: input.reportedName.slice(0, 40),
+      roomCode: input.roomCode ? input.roomCode.slice(0, 12) : undefined,
+      reason: input.reason.slice(0, 80),
+      details: input.details ? input.details.slice(0, 500) : undefined,
+    };
+
+    if (this.supabase) {
+      const { error } = await this.supabase.from("player_reports").insert({
+        reporter_id: clean.reporterId,
+        reported_player_id: clean.reportedPlayerId,
+        reported_name: clean.reportedName,
+        room_code: clean.roomCode ?? null,
+        reason: clean.reason,
+        details: clean.details ?? null,
+      });
+      if (error) console.warn("[ENE Persistence] savePlayerReport error:", error.message);
+      return;
+    }
+
+    this.localReports.push(clean);
   }
 
   async getPlayerHistory(playerId: string): Promise<PlayerHistoryResponse> {

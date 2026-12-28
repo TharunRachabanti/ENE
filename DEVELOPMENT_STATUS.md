@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-28
 
-## Current Milestone: Phase 6 — Mobile, PWA & Deployment Readiness (Completed)
+## Current Milestone: ENE V1 Release Candidate (Phases 0–7 Completed)
 
 ### Completed Features
 
@@ -76,14 +76,18 @@ Last updated: 2026-12-28
 - [x] **Deployment Configs (Not Deployed)**: Cloudflare Pages `_redirects` & `_headers`, production multi-stage server `Dockerfile` + `.dockerignore`, and `docs/deployment/DEPLOYMENT.md`.
 - [x] 24/24 unit tests passing + full monorepo production build + Capacitor Android asset sync verified.
 
-### Pending / Remaining Phases
-- **Phase 7 — QA & Beta Release:** 6-device stress test, low-end device profiling, security audit, Sentry & PostHog integration, and beta release checklist.
-
-### Known Issues & Notes
-- `image-generator` returned `HTTP 503 No capacity available` during initial setup; Phase 1 ships with clean, original procedural Canvas2D/Phaser illustrations and a documented PNG drop-in pipeline in `apps/game-client/public/assets/README.md`.
-- Voice chat is intentionally excluded from V1 per product scope.
-- Supabase, Sentry, and PostHog credentials are not yet configured (not needed for Phase 1 local multiplayer).
+#### Phase 7: QA, Stress Testing, Safety, Monitoring & Beta Release Checklist
+- [x] **Safety & Moderation Controls**: In-game **🛡️ Players & Safety** modal with instant local **Mute/Block** filtering for chat & quick messages + structured **Report Player** submission to rate-limited `POST /api/reports` (stored via `PersistenceService` with local fallback) + idempotent SQL migration `database/migrations/002_safety_reports.sql` (RLS enabled).
+- [x] **Optional Env-Gated Monitoring & Analytics**: Zero-overhead client (`apps/game-client/src/utilities/telemetry.ts`) and server (`apps/multiplayer-server/src/utilities/telemetry.ts`) hooks for Sentry & PostHog (`VITE_SENTRY_DSN`, `SENTRY_DSN`, `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST`) — silent no-ops when unset, strictly strips chat/PII keys.
+- [x] **Automated 6-Player Stress & Resilience Suite** (`npm run test:e2e` → `scripts/stress-test-6p.mjs`):
+  - [x] 6 simultaneous players active across all 5 villa rooms concurrently
+  - [x] Chat spam rate limiting & distant door teleport rejection
+  - [x] Unexpected network drop & reconnection recovery (zero crashes, zero duplicates)
+  - [x] Mid-mission player disconnect (mission remains completable, zero soft-lock)
+  - [x] Room owner disconnect (clean automatic owner transfer)
+  - [x] Full Episode replay (`Play Again` reset by transferred host) + `POST /api/reports`
+- [x] **Beta Release Checklist**: `docs/deployment/BETA_RELEASE_CHECKLIST.md` detailing env vars, Supabase migrations, first live 6-friend beta runbook, Definition of Done status, and V2 backlog.
 
 ### Next Recommended Action
-1. Verify 6 browser tabs/devices joining the same local room and moving/chatting/emoting in real time.
-2. Begin **Phase 2**: build the remaining four illustrated villa rooms (Kitchen, Bedroom, Garden, Mystery Room) and synchronized door transitions between rooms.
+1. Review [docs/deployment/BETA_RELEASE_CHECKLIST.md](./docs/deployment/BETA_RELEASE_CHECKLIST.md) and provision production hosting (Cloudflare Pages + Colyseus Cloud / Docker VPS + optional Supabase) when ready.
+2. Run your first live 6-friend beta session and track the primary metric: whether the group voluntarily books another ENE night within 7 days!

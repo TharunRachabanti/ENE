@@ -3,8 +3,11 @@
 ## Automated Tests & Checks
 
 ```bash
-# Run unit tests
+# Run unit tests (24 tests across utilities, room layouts, missions, story & persistence)
 npm test
+
+# Run live 6-player stress, resilience & full-episode E2E test suite
+npm run test:e2e
 
 # Typecheck all workspaces
 npm run typecheck
@@ -12,6 +15,14 @@ npm run typecheck
 # Build all packages, server, and client
 npm run build
 ```
+
+### What `npm run test:e2e` Verifies
+1. **6 simultaneous players** moving, chatting, emoting & spreading across all 5 villa rooms concurrently
+2. **Rate limiting & validation** (chat spam blocked, distant door teleport rejected)
+3. **Unexpected drop & reconnection** within the reconnection window (no crash, no duplicate player)
+4. **Mid-mission player disconnect** (mission stays completable, never soft-locks)
+5. **Room owner disconnect** mid-session (clean automatic owner transfer)
+6. **Full Episode replay** (all 3 missions → Six Keys finale → vote → `Play Again` reset by new host + `POST /api/reports`)
 
 ## Manual Verification: Phase 1 (Six Friends, One Villa)
 

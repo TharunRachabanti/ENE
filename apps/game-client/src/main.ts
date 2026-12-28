@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { ENE_CONSTANTS } from "@ene/shared-types";
 import { audioManager } from "./audio/AudioManager";
+import { initClientTelemetry } from "./utilities/telemetry";
 import { WelcomeScene } from "./scenes/WelcomeScene";
 import { VillaRoomScene } from "./scenes/VillaRoomScene";
 import { EneUIApp } from "./ui/App";
@@ -13,6 +14,8 @@ const uiRoot = document.getElementById("ui-root");
 if (!container || !uiRoot) {
   throw new Error("ENE bootstrap failed: missing #phaser-container or #ui-root.");
 }
+
+initClientTelemetry();
 
 // Unlock Web Audio cleanly on the first user gesture (required on iOS Safari & Android Chrome)
 const unlockAudioOnce = () => {

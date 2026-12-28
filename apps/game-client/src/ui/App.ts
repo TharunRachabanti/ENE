@@ -55,6 +55,7 @@ import {
 } from "./StoryOverlay";
 import { ACHIEVEMENT_DEFS } from "@ene/mission-configs";
 import type { PlayerHistoryResponse } from "@ene/shared-types";
+import { trackEvent } from "../utilities/telemetry";
 
 type ScreenName = "welcome" | "room_setup" | "character_select" | "lobby" | "living_room";
 type RoomSetupMode = "create" | "join";
@@ -123,7 +124,10 @@ export class EneUIApp {
   private isBusy = false;
   private previewAnim: CharacterAnimationState = "wave";
   private previewRaf: number | null = null;
-  private openModal: "none" | "how_to_play" | "settings" | "journal" | "profile" | "feedback" = "none";
+  private openModal: "none" | "how_to_play" | "settings" | "journal" | "profile" | "feedback" | "players" = "none";
+  private mutedSessionIds = new Set<string>();
+  private reportTarget: { playerId: string; displayName: string } | null = null;
+  private reportStatusMessage = "";
   private introVisible = false;
   private introSlideIndex = 0;
   private relayClues: RelayClueItem[] = [];
@@ -247,8 +251,12 @@ export class EneUIApp {
         if (this.screen === "lobby") this.render();
       },
       onStatusChange: (status, detail) => {
+        const wasReconnecting = this.connectionStatus === "reconnecting";
         this.connectionStatus = status;
         this.statusDetail = detail ?? "";
+        if (wasReconnecting && status === "connected") {
+          trackEvent("reconnection_success", this.profile.playerId);
+        }
         if (this.screen === "living_room") this.updateStatusDotDOM();
       },
       onLeave: () => {
@@ -796,6 +804,8 @@ export class EneUIApp {
       this.uiRoot.appendChild(this.renderProfileModal());
     } else if (this.openModal === "feedback") {
       this.uiRoot.appendChild(this.renderFeedbackModal());
+    } else if (this.openModal === "players") {
+      this.uiRoot.appendChild(this.renderPlayersSafetyModal());
     }
 
     if (this.toastText) {
@@ -1009,6 +1019,9 @@ export class EneUIApp {
         const snapshot = isCreate
           ? await this.network.createRoom(this.profile)
           : await this.network.joinRoomByCode(this.joinCodeInput, this.profile);
+        trackEvent(isCreate ? "room_created" : "room_joined", this.profile.playerId, {
+          playerCount: snapshot.players.length,
+        });
         this.roomSnapshot = snapshot;
         this.isBusy = false;
         this.screen = "character_select";
@@ -1382,6 +1395,11 @@ export class EneUIApp {
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
           <div class="ene-hud-pill-group">
+            ${
+              isOnline
+                ? `<button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-players" title="Players, Mute & Report">🛡️</button>`
+                : ""
+            }
             <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-settings">⚙️</button>
             <button class="ene-btn ene-btn-cream ene-btn-sm interactive" id="hud-leave">Exit</button>
           </div>
@@ -1416,6 +1434,12 @@ export class EneUIApp {
       </div>
     `;
 
+    hud.querySelector("#hud-players")?.addEventListener("click", () => {
+      this.reportTarget = null;
+      this.reportStatusMessage = "";
+      this.openModal = "players";
+      this.render();
+    });
     hud.querySelector("#hud-settings")?.addEventListener("click", () => {
       this.openModal = "settings";
       this.render();
@@ -1675,6 +1699,7 @@ export class EneUIApp {
     const log = this.uiRoot.querySelector("#hud-chat-log") as HTMLElement | null;
     if (!log) return;
     log.innerHTML = this.chatMessages
+      .filter((m) => m.kind === "system" || !this.mutedSessionIds.has(m.sessionId))
       .slice(-24)
       .map((m) =>
         m.kind === "system"
@@ -2205,6 +2230,134 @@ export class EneUIApp {
         suggestions: (bd.querySelector("#fb-sug") as HTMLTextAreaElement).value,
       });
       this.feedbackMessage = res.message;
+      this.render();
+    });
+    return bd;
+  }
+
+  private renderPlayersSafetyModal(): HTMLElement {
+    const bd = document.createElement("div");
+    bd.className = "ene-modal-backdrop";
+    const myId = this.network.getSessionId();
+    const peers = (this.roomSnapshot?.players ?? []).filter((p) => p.sessionId !== myId);
+
+    bd.innerHTML = `
+      <div class="ene-card interactive" style="max-width:520px;">
+        <div class="ene-card-header">
+          <div>
+            <h2 class="ene-card-title">🛡️ Players & Safety</h2>
+            <p class="ene-subtitle">Mute/block hides messages locally immediately. Reports go safely to moderators.</p>
+          </div>
+          <button class="ene-btn ene-btn-cream ene-btn-sm" id="pl-close">✕</button>
+        </div>
+
+        ${this.reportStatusMessage ? `<div class="ene-info">${escapeHtml(this.reportStatusMessage)}</div>` : ""}
+
+        <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+          ${
+            peers.length > 0
+              ? peers
+                  .map((p) => {
+                    const muted = this.mutedSessionIds.has(p.sessionId);
+                    return `
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; border:2px solid var(--ene-border); border-radius:14px; padding:8px 12px;">
+                    <div>
+                      <strong>${escapeHtml(p.displayName)}</strong>
+                      <div style="font-size:0.75rem; color:var(--ene-walnut-soft);">${escapeHtml(ROOM_LAYOUTS[p.currentRoom].name)}${muted ? " · Muted" : ""}</div>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                      <button class="ene-btn ene-btn-sm ${muted ? "ene-btn-sage" : "ene-btn-cream"}" data-mute="${escapeAttr(p.sessionId)}">
+                        ${muted ? "Unmute" : "Mute"}
+                      </button>
+                      <button class="ene-btn ene-btn-sm ene-btn-cream" data-report-pid="${escapeAttr(p.playerId)}" data-report-name="${escapeAttr(p.displayName)}">
+                        Report
+                      </button>
+                    </div>
+                  </div>`;
+                  })
+                  .join("")
+              : `<p class="ene-subtitle">You're currently the only friend in this villa.</p>`
+          }
+        </div>
+
+        ${
+          this.reportTarget
+            ? `<form id="pl-report-form" style="border-top:1.5px dashed var(--ene-border); padding-top:10px;">
+                 <div class="ene-field">
+                   <label class="ene-label">Report ${escapeHtml(this.reportTarget.displayName)}</label>
+                   <select class="ene-input" id="pl-reason">
+                     <option>Harassment or unkind chat</option>
+                     <option>Spamming messages</option>
+                     <option>Inappropriate drawing</option>
+                     <option>Disrupting gameplay</option>
+                   </select>
+                 </div>
+                 <div class="ene-field">
+                   <input class="ene-input" id="pl-details" maxlength="500" placeholder="Optional details..." />
+                 </div>
+                 <button class="ene-btn ene-btn-primary ene-btn-sm" type="submit" style="width:100%;">Submit Report</button>
+               </form>`
+            : ""
+        }
+      </div>
+    `;
+
+    bd.querySelector("#pl-close")?.addEventListener("click", () => {
+      this.openModal = "none";
+      this.reportTarget = null;
+      this.render();
+    });
+    bd.querySelectorAll("[data-mute]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sid = btn.getAttribute("data-mute")!;
+        if (this.mutedSessionIds.has(sid)) {
+          this.mutedSessionIds.delete(sid);
+        } else {
+          this.mutedSessionIds.add(sid);
+        }
+        this.updateChatLogDOM();
+        this.render();
+      });
+    });
+    bd.querySelectorAll("[data-report-pid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.reportTarget = {
+          playerId: btn.getAttribute("data-report-pid")!,
+          displayName: btn.getAttribute("data-report-name")!,
+        };
+        this.reportStatusMessage = "";
+        this.render();
+      });
+    });
+    bd.querySelector("#pl-report-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!this.reportTarget) return;
+      const reason = (bd.querySelector("#pl-reason") as HTMLSelectElement).value;
+      const details = (bd.querySelector("#pl-details") as HTMLInputElement).value;
+      try {
+        const res = await fetch(`${this.network.getHttpApiUrl()}/api/reports`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reporterId: this.profile.playerId,
+            reportedPlayerId: this.reportTarget.playerId,
+            reportedName: this.reportTarget.displayName,
+            roomCode: this.roomSnapshot?.roomCode,
+            reason,
+            details,
+          }),
+        });
+        if (res.ok) {
+          trackEvent("player_reported", this.profile.playerId, { reason });
+          this.reportStatusMessage = "Report submitted. Thank you for helping keep ENE friendly.";
+          this.reportTarget = null;
+        } else {
+          const err = (await res.json().catch(() => ({}))) as { error?: string };
+          this.reportStatusMessage = err.error ?? "Unable to submit report right now.";
+        }
+      } catch {
+        this.reportStatusMessage = "Could not reach server to submit report.";
+      }
       this.render();
     });
     return bd;

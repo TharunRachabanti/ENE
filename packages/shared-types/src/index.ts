@@ -512,6 +512,18 @@ export interface SessionFeedbackSubmission {
   suggestions: string;
 }
 
+// ------------------------------------------------------------------
+// Phase 7: Safety Reports & Moderation
+// ------------------------------------------------------------------
+export interface PlayerReportSubmission {
+  reporterId: string;
+  reportedPlayerId: string;
+  reportedName: string;
+  roomCode?: string;
+  reason: string;
+  details?: string;
+}
+
 export interface RoomLookupResponse {
   exists: boolean;
   roomId?: string;

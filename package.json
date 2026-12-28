@@ -19,6 +19,7 @@
     "build:client": "npm run build --workspace=@ene/game-client",
     "build:server": "npm run build --workspace=@ene/multiplayer-server",
     "test": "vitest run",
+    "test:e2e": "node scripts/stress-test-6p.mjs",
     "test:watch": "vitest",
     "typecheck": "npm run typecheck --workspace=@ene/shared-types && npm run typecheck --workspace=@ene/utilities && npm run typecheck --workspace=@ene/mission-configs && npm run typecheck --workspace=@ene/multiplayer-server && npm run typecheck --workspace=@ene/game-client",
     "lint": "eslint .",

@@ -59,7 +59,8 @@ ENE/
 | `npm run dev:client` | Run Phaser/Vite client dev server |
 | `npm run build` | Build all packages, server, and client |
 | `npm run typecheck` | Run TypeScript checks across the monorepo |
-| `npm test` | Run Vitest unit tests |
+| `npm test` | Run Vitest unit tests (24 tests) |
+| `npm run test:e2e` | Run live 6-player stress, resilience & full-episode E2E suite |
 | `npm run format` | Format code with Prettier |
 
 ## Enabling Supabase Persistence (Optional — Works Locally Without It)
@@ -81,3 +82,4 @@ ENE runs completely fine locally using safe in-memory server persistence + `loca
 - [TESTING.md](./TESTING.md) — How to test single-player, multi-tab, and 6-device multiplayer
 - [docs/deployment/DEPLOYMENT.md](./docs/deployment/DEPLOYMENT.md) — Cloudflare Pages & Docker/Colyseus Cloud deployment guide
 - [docs/deployment/MOBILE_BUILDS.md](./docs/deployment/MOBILE_BUILDS.md) — Capacitor Android & iOS build steps
+- [docs/deployment/BETA_RELEASE_CHECKLIST.md](./docs/deployment/BETA_RELEASE_CHECKLIST.md) — Final V1 Beta Release Checklist & first 6-friend test runbook
