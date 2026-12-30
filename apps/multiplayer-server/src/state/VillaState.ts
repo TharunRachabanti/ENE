@@ -6,7 +6,7 @@ export const PlayerState = schema(
     sessionId: t.string().default(""),
     playerId: t.string().default(""),
     displayName: t.string().default("Guest"),
-    characterId: t.string().default("fox"),
+    characterId: t.string().default("vivek"),
     outfitId: t.string().default("classic"),
     accessoryId: t.string().default("none"),
     x: t.float32().default(640),

@@ -17,7 +17,9 @@ import {
   isGuessMatch,
 } from "@ene/mission-configs";
 import {
+  DEFAULT_CHARACTER_ID,
   ENE_CONSTANTS,
+  normalizeCharacterId,
   STICKER_BY_ID,
   STICKER_DEFINITIONS,
   type AccessoryId,
@@ -39,6 +41,8 @@ import { audioManager } from "../audio/AudioManager";
 import { VoiceManager } from "../audio/VoiceManager";
 import {
   drawCharacterOnCanvas,
+  onCustomAvatarLoaded,
+  preloadCustomAvatars,
   renderCharacterAvatarDataUrl,
 } from "../characters/CharacterArt";
 import {
@@ -77,7 +81,7 @@ function loadOrCreateProfile(): LocalProfile {
         return {
           playerId: parsed.playerId,
           displayName: sanitizeDisplayName(parsed.displayName ?? "Friend"),
-          characterId: (parsed.characterId as CharacterId) ?? "fox",
+          characterId: normalizeCharacterId(parsed.characterId),
           outfitId: (parsed.outfitId as OutfitId) ?? "classic",
           accessoryId: (parsed.accessoryId as AccessoryId) ?? "none",
         };
@@ -93,7 +97,7 @@ function loadOrCreateProfile(): LocalProfile {
   const profile: LocalProfile = {
     playerId: id,
     displayName: "Friend",
-    characterId: "fox",
+    characterId: DEFAULT_CHARACTER_ID,
     outfitId: "classic",
     accessoryId: "none",
   };
@@ -180,6 +184,15 @@ export class EneUIApp {
     audioManager.setSfxEnabled(this.savedProfile.preferences.sfxEnabled);
     audioManager.setVolume(this.savedProfile.preferences.volume);
 
+    // Preload real friend cutout PNGs from /assets/avatars/<id>.png & refresh cached cards
+    preloadCustomAvatars();
+    onCustomAvatarLoaded(() => {
+      this.avatarCache.clear();
+      if (this.screen === "character_select" || this.screen === "lobby" || this.openModal === "profile") {
+        this.render();
+      }
+    });
+
     // Upgrade to Supabase Anonymous Auth seamlessly if env vars are configured
     void this.auth.ensureGuestSession().then((synced) => {
       this.savedProfile = synced;
@@ -259,7 +272,7 @@ export class EneUIApp {
           id: payload.id,
           sessionId: payload.sessionId,
           senderName: payload.playerName,
-          characterId: sender?.characterId ?? "fox",
+          characterId: sender?.characterId ?? DEFAULT_CHARACTER_ID,
           text: def.caption,
           kind: "chat",
           timestamp: payload.timestamp,
@@ -447,7 +460,7 @@ export class EneUIApp {
           id: "solo_sys",
           sessionId: "system",
           senderName: "Villa",
-          characterId: "cat",
+          characterId: "karthik",
           text: "Offline Solo Preview — walk through any doorway to explore all 5 rooms!",
           kind: "system",
           timestamp: Date.now(),
@@ -1184,15 +1197,17 @@ export class EneUIApp {
             </div>
 
             <div class="ene-field">
-              <label class="ene-label">Character</label>
+              <label class="ene-label">Pick Your ENE Crew Member</label>
               <div class="ene-char-grid">
-                ${CHARACTERS.map(
-                  (c) => `
-                  <button class="ene-char-tile ${c.id === this.profile.characterId ? "selected" : ""}" data-char="${c.id}">
-                    <div class="ene-char-dot" style="background:${c.primaryColor};"></div>
+                ${CHARACTERS.map((c) => {
+                  const thumb = renderCharacterAvatarDataUrl(c.id, "classic", "none", 68);
+                  return `
+                  <button class="ene-char-tile ${c.id === this.profile.characterId ? "selected" : ""}" data-char="${c.id}" title="${escapeAttr(c.tagline)}">
+                    <img class="ene-char-thumb" src="${thumb}" alt="${escapeAttr(c.name)}" />
                     <span>${escapeHtml(c.name)}</span>
-                  </button>`
-                ).join("")}
+                    <small class="ene-char-tagline">${escapeHtml(c.tagline)}</small>
+                  </button>`;
+                }).join("")}
               </div>
             </div>
 

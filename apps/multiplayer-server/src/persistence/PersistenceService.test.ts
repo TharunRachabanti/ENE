@@ -21,7 +21,7 @@ describe("PersistenceService (local fallback mode)", () => {
       sessionId,
       playerId: "player-1",
       displayName: "Sai",
-      characterId: "fox",
+      characterId: "vivek",
     });
     await svc.recordClueUnlocked(sessionId, "clue_kitchen_recipe");
     await svc.recordMissionResult({

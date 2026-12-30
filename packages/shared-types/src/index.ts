@@ -6,14 +6,43 @@ export type VillaRoomId =
   | "mystery_room";
 
 export type CharacterId =
-  | "fox"
-  | "panda"
-  | "rabbit"
-  | "cat"
-  | "bear"
-  | "monkey"
-  | "dog"
-  | "penguin";
+  | "vivek"
+  | "kaushik"
+  | "karthik"
+  | "uppi"
+  | "shirley"
+  | "rishi";
+
+export const DEFAULT_CHARACTER_ID: CharacterId = "vivek";
+
+const LEGACY_CHARACTER_ID_MAP: Record<string, CharacterId> = {
+  fox: "vivek",
+  panda: "kaushik",
+  rabbit: "karthik",
+  cat: "uppi",
+  bear: "shirley",
+  monkey: "rishi",
+  dog: "karthik",
+  penguin: "rishi",
+};
+
+const VALID_CHARACTER_IDS = new Set<string>([
+  "vivek",
+  "kaushik",
+  "karthik",
+  "uppi",
+  "shirley",
+  "rishi",
+]);
+
+/** Safely maps both current ENE crew IDs and legacy animal IDs to a valid CharacterId. */
+export function normalizeCharacterId(value: unknown): CharacterId {
+  if (typeof value === "string") {
+    if (VALID_CHARACTER_IDS.has(value)) return value as CharacterId;
+    if (value in LEGACY_CHARACTER_ID_MAP) return LEGACY_CHARACTER_ID_MAP[value];
+  }
+  return DEFAULT_CHARACTER_ID;
+}
 
 export type OutfitId = "classic" | "cozy_sweater" | "adventure_vest" | "party_jacket";
 

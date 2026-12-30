@@ -44,7 +44,7 @@ export class WelcomeScene extends Phaser.Scene {
     }
     this.add.image(W / 2, H / 2, "welcome_villa_bg").setDepth(0);
 
-    // Friendly cartoon characters waving on the villa porch lawn — kept clearly above the bottom UI dock!
+    // Human ENE crew waving on the villa porch lawn — kept clearly above the bottom UI dock!
     const lineup: Array<{
       id: CharacterId;
       x: number;
@@ -53,10 +53,12 @@ export class WelcomeScene extends Phaser.Scene {
       anim: "wave" | "idle" | "dance";
       offset: number;
     }> = [
-      { id: "fox", x: 430, y: 518, facing: "right", anim: "wave", offset: 0.2 },
-      { id: "panda", x: 525, y: 528, facing: "right", anim: "idle", offset: 1.4 },
-      { id: "rabbit", x: 755, y: 528, facing: "left", anim: "dance", offset: 2.1 },
-      { id: "cat", x: 850, y: 518, facing: "left", anim: "wave", offset: 3.3 },
+      { id: "vivek", x: 392, y: 520, facing: "right", anim: "wave", offset: 0.2 },
+      { id: "kaushik", x: 486, y: 528, facing: "right", anim: "idle", offset: 1.1 },
+      { id: "karthik", x: 568, y: 534, facing: "right", anim: "dance", offset: 1.8 },
+      { id: "uppi", x: 712, y: 534, facing: "left", anim: "wave", offset: 2.4 },
+      { id: "shirley", x: 796, y: 528, facing: "left", anim: "idle", offset: 3.0 },
+      { id: "rishi", x: 888, y: 520, facing: "left", anim: "dance", offset: 3.7 },
     ];
 
     this.guests = lineup.map((item, idx) => {
@@ -73,12 +75,12 @@ export class WelcomeScene extends Phaser.Scene {
       ctx.translate(canvas.width / 2, canvas.height - 16);
       drawCharacterOnCanvas(ctx, {
         characterId: item.id,
-        outfitId: item.id === "fox" ? "adventure_vest" : item.id === "cat" ? "cozy_sweater" : "classic",
-        accessoryId: item.id === "rabbit" ? "bow" : item.id === "panda" ? "sunhat" : "none",
+        outfitId: "classic",
+        accessoryId: "none",
         anim: item.anim,
         timeSec: item.offset,
         facing: item.facing,
-        scale: 1.08,
+        scale: 1.04,
       });
       ctx.restore();
       this.textures.addCanvas(key, canvas);
@@ -141,12 +143,12 @@ export class WelcomeScene extends Phaser.Scene {
       g.ctx.translate(g.canvas.width / 2, g.canvas.height - 16);
       drawCharacterOnCanvas(g.ctx, {
         characterId: g.characterId,
-        outfitId: g.characterId === "fox" ? "adventure_vest" : g.characterId === "cat" ? "cozy_sweater" : "classic",
-        accessoryId: g.characterId === "rabbit" ? "bow" : g.characterId === "panda" ? "sunhat" : "none",
+        outfitId: "classic",
+        accessoryId: "none",
         anim: g.anim,
         timeSec: this.elapsed + g.offset,
         facing: g.facing,
-        scale: 1.15,
+        scale: 1.04,
       });
       g.ctx.restore();
       const tex = this.textures.get(g.textureKey) as Phaser.Textures.CanvasTexture;

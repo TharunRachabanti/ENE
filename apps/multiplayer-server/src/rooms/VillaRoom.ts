@@ -13,6 +13,7 @@ import {
 import {
   ENE_CONSTANTS,
   isValidStickerId,
+  normalizeCharacterId,
   STICKER_BY_ID,
   type ChatMessagePayload,
   type ChatSendMessage,
@@ -325,7 +326,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     player.sessionId = client.sessionId;
     player.playerId = requestedPlayerId;
     player.displayName = sanitizeDisplayName(options?.displayName ?? "Guest");
-    player.characterId = isValidCharacterId(options?.characterId) ? options.characterId : "fox";
+    player.characterId = normalizeCharacterId(options?.characterId);
     player.outfitId = isValidOutfitId(options?.outfitId) ? options.outfitId : "classic";
     player.accessoryId = isValidAccessoryId(options?.accessoryId) ? options.accessoryId : "none";
     player.x = spawn.x;
@@ -466,8 +467,8 @@ export class VillaRoom extends Room<{ state: VillaState }> {
     if (typeof msg.displayName === "string") {
       player.displayName = sanitizeDisplayName(msg.displayName);
     }
-    if (isValidCharacterId(msg.characterId)) {
-      player.characterId = msg.characterId;
+    if (typeof msg.characterId === "string") {
+      player.characterId = normalizeCharacterId(msg.characterId);
     }
     if (isValidOutfitId(msg.outfitId)) {
       player.outfitId = msg.outfitId;
@@ -591,7 +592,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
       id: randomUUID(),
       sessionId: client.sessionId,
       senderName: player.displayName,
-      characterId: isValidCharacterId(player.characterId) ? player.characterId : "fox",
+      characterId: normalizeCharacterId(player.characterId),
       text,
       kind,
       timestamp: Date.now(),
@@ -1361,7 +1362,7 @@ export class VillaRoom extends Room<{ state: VillaState }> {
       id: randomUUID(),
       sessionId: "system",
       senderName: "Villa",
-      characterId: "cat",
+      characterId: "karthik",
       text,
       kind: "system",
       timestamp: Date.now(),

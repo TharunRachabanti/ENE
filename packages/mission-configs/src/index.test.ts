@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENE_CONSTANTS } from "@ene/shared-types";
+import { ENE_CONSTANTS, normalizeCharacterId } from "@ene/shared-types";
 import { circleIntersectsRect } from "@ene/utilities";
 import {
   ALL_ROOM_IDS,
@@ -10,9 +10,24 @@ import {
 } from "./index.js";
 
 describe("@ene/mission-configs", () => {
-  it("defines 8 distinct cartoon characters", () => {
-    expect(CHARACTERS).toHaveLength(8);
-    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(8);
+  it("defines 6 distinct human ENE crew characters and migrates legacy animal IDs", () => {
+    expect(CHARACTERS).toHaveLength(6);
+    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(6);
+    expect(CHARACTERS.map((c) => c.id)).toEqual([
+      "vivek",
+      "kaushik",
+      "karthik",
+      "uppi",
+      "shirley",
+      "rishi",
+    ]);
+    expect(normalizeCharacterId("fox")).toBe("vivek");
+    expect(normalizeCharacterId("panda")).toBe("kaushik");
+    expect(normalizeCharacterId("rabbit")).toBe("karthik");
+    expect(normalizeCharacterId("cat")).toBe("uppi");
+    expect(normalizeCharacterId("bear")).toBe("shirley");
+    expect(normalizeCharacterId("monkey")).toBe("rishi");
+    expect(normalizeCharacterId("unknown")).toBe("vivek");
   });
 
   it("defines 8 quick messages and 8 emotes", () => {

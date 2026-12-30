@@ -451,7 +451,7 @@ export class VillaRoomScene extends Phaser.Scene {
     const prev = entity.container.getByName("floating_sticker");
     if (prev) prev.destroy();
 
-    const img = this.add.image(0, -108, texKey);
+    const img = this.add.image(0, -120, texKey);
     img.setName("floating_sticker");
     img.setScale(0.15);
     img.setAlpha(0);
@@ -464,7 +464,7 @@ export class VillaRoomScene extends Phaser.Scene {
       targets: img,
       scale: 0.72,
       alpha: 1,
-      y: -128,
+      y: -144,
       rotation: tiltRad,
       duration: 280,
       ease: "Back.Out",
@@ -472,7 +472,7 @@ export class VillaRoomScene extends Phaser.Scene {
         if (!img.active) return;
         this.tweens.add({
           targets: img,
-          y: -138,
+          y: -152,
           duration: 2350,
           ease: "Sine.InOut",
           onComplete: () => {
@@ -480,7 +480,7 @@ export class VillaRoomScene extends Phaser.Scene {
             this.tweens.add({
               targets: img,
               alpha: 0,
-              y: -158,
+              y: -170,
               scale: 0.56,
               duration: 540,
               ease: "Quad.In",
@@ -564,7 +564,7 @@ export class VillaRoomScene extends Phaser.Scene {
           }
         }
 
-        const label = `${p.isOwner ? "👑 " : ""}${p.displayName}${p.isConnected ? "" : " (away)"}`;
+        const label = `${p.isOwner ? "HOST " : ""}${p.displayName}${p.isConnected ? "" : " (away)"}`;
         entity.nameTag.setText(label);
         entity.container.setAlpha(p.isConnected ? 1 : 0.48);
       }
@@ -940,9 +940,9 @@ export class VillaRoomScene extends Phaser.Scene {
     const sprite = this.add.image(0, -47, textureKey);
     container.add(sprite);
 
-    const label = `${p.isOwner ? "👑 " : ""}${p.displayName}`;
+    const label = `${p.isOwner ? "HOST " : ""}${p.displayName}`;
     const nameTag = this.add
-      .text(0, -84, label, {
+      .text(0, -96, label, {
         fontFamily: "Fredoka, Trebuchet MS, sans-serif",
         fontSize: "13px",
         color: "#FFF8EC",
@@ -954,8 +954,8 @@ export class VillaRoomScene extends Phaser.Scene {
 
     const bubbleBg = this.add.circle(0, 0, 18, 0xfff8ec, 0.96);
     bubbleBg.setStrokeStyle(2.5, 0x3a261a, 0.9);
-    const emoteText = this.add.text(0, 0, "👋", { fontSize: "20px" }).setOrigin(0.5, 0.5);
-    const emoteBubble = this.add.container(28, -98, [bubbleBg, emoteText]).setVisible(false);
+    const emoteText = this.add.text(0, 0, "", { fontSize: "20px" }).setOrigin(0.5, 0.5);
+    const emoteBubble = this.add.container(30, -108, [bubbleBg, emoteText]).setVisible(false);
     container.add(emoteBubble);
 
     return {

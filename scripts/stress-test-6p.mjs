@@ -85,7 +85,7 @@ async function run() {
 
     // Scenario 1: 6 simultaneous players moving, chatting, emoting & transitioning concurrently
     const names = ["Sai", "Anu", "Ravi", "Meena", "Kiran", "John"];
-    const chars = ["fox", "panda", "rabbit", "cat", "bear", "monkey"];
+    const chars = ["vivek", "kaushik", "karthik", "uppi", "shirley", "rishi"];
     const serverErrors = [];
     const relayBySid = {};
     let artistSecret = "";

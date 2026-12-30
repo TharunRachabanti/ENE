@@ -1,11 +1,13 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type {
-  AccessoryId,
-  CharacterId,
-  OutfitId,
-  PlayerHistoryResponse,
-  PlayerPreferences,
-  SessionFeedbackSubmission,
+import {
+  DEFAULT_CHARACTER_ID,
+  normalizeCharacterId,
+  type AccessoryId,
+  type CharacterId,
+  type OutfitId,
+  type PlayerHistoryResponse,
+  type PlayerPreferences,
+  type SessionFeedbackSubmission,
 } from "@ene/shared-types";
 import { sanitizeDisplayName } from "@ene/utilities";
 
@@ -61,7 +63,7 @@ export class AuthProfileService {
           return {
             playerId: parsed.playerId,
             displayName: sanitizeDisplayName(parsed.displayName ?? "Friend"),
-            characterId: (parsed.characterId as CharacterId) ?? "fox",
+            characterId: normalizeCharacterId(parsed.characterId),
             outfitId: (parsed.outfitId as OutfitId) ?? "classic",
             accessoryId: (parsed.accessoryId as AccessoryId) ?? "none",
             preferences: {
@@ -88,7 +90,7 @@ export class AuthProfileService {
     const fresh: SavedGuestProfile = {
       playerId: fallbackId,
       displayName: "Friend",
-      characterId: "fox",
+      characterId: DEFAULT_CHARACTER_ID,
       outfitId: "classic",
       accessoryId: "none",
       preferences: { musicEnabled: true, sfxEnabled: true, volume: 0.5 },

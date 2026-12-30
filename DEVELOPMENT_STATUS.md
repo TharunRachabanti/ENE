@@ -103,6 +103,13 @@ Last updated: 2026-12-28
 - [x] ENE Hyderabad-to-Goa villa props: framed vintage sky-blue convertible sunset poster & film clapperboard (`LivingRoomArt.ts`), Charminar sunset silhouette print (`BedroomArt.ts`), and overhead warm string-light party festoons (`GardenArt.ts`).
 - [x] 32/32 unit tests passing (3 new sticker validation & rate-limit tests) + full 5-workspace build.
 
+#### Post-V1 Enhancement: Human ENE Crew Chibi Avatars & Real-Photo Drop-In
+- [x] Replaced the 8 animal avatars with 6 human ENE crew slots (`vivek`, `kaushik`, `karthik`, `uppi`, `shirley`, `rishi`) in `packages/shared-types` & `packages/mission-configs` with witty 1-line Tenglish/English role taglines and `normalizeCharacterId()` automatic legacy profile migration.
+- [x] Rebuilt `CharacterArt.ts` into a stylized human chibi renderer (expressive hair, sunglasses/glasses, beards/mustache, signature outfits, camera strap, walking leg/arm swing, idle breathing, un-flipped left-facing custom photo heads) with zero animal ears/tails.
+- [x] Cropped the 6 uploaded friend photos into clean circular `256×256` transparent PNG headshots in `apps/game-client/public/assets/avatars/` (documented in `README.md`) with lazy `HEAD` probing, fallback to illustrated chibi heads, and automatic UI thumbnail refresh.
+- [x] Synced across Character Select (3×2 grid with live thumbnails & taglines), Friend Lobby, Welcome porch lineup (all 6 crew), in-game Villa sprites (`HOST ` label, speaking ring, raised floating sticker offset), Group Memory Card, and 6-player stress test.
+- [x] 32/32 unit tests passing + full 5-workspace build + Capacitor Android copy.
+
 ### Next Recommended Action
 1. Review [docs/deployment/BETA_RELEASE_CHECKLIST.md](./docs/deployment/BETA_RELEASE_CHECKLIST.md) and provision production hosting (Cloudflare Pages + Colyseus Cloud / Docker VPS + optional Supabase) when ready.
 2. Run your first live 6-friend beta session and track the primary metric: whether the group voluntarily books another ENE night within 7 days!
