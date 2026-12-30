@@ -17,6 +17,7 @@ import {
   type VillaRoomId,
 } from "@ene/shared-types";
 import { distance, resolvePosition } from "@ene/utilities";
+import { audioManager, type FootstepSurface } from "../audio/AudioManager";
 import { drawCharacterOnCanvas } from "../characters/CharacterArt";
 import { drawStickerCanvas } from "../ui/StickerArt";
 import { createBedroomCanvas } from "../rooms/BedroomArt";
@@ -50,6 +51,7 @@ interface PlayerEntity {
   textureKey: string;
   container: Phaser.GameObjects.Container;
   sprite: Phaser.GameObjects.Image;
+  castShadow: Phaser.GameObjects.Ellipse;
   speakingRing: Phaser.GameObjects.Ellipse;
   nameTag: Phaser.GameObjects.Text;
   hostCrown: Phaser.GameObjects.Graphics;
@@ -145,6 +147,7 @@ export class VillaRoomScene extends Phaser.Scene {
   private tapMarker!: Phaser.GameObjects.Arc;
   private elapsed = 0;
   private lastInputSentAt = 0;
+  private lastFootstepAt = 0;
   private lastSentDx = 0;
   private lastSentDy = 0;
   private nearbyTarget: RoomPromptTarget | null = null;
@@ -264,6 +267,7 @@ export class VillaRoomScene extends Phaser.Scene {
     }
 
     this.cameras.main.fadeIn(240, 28, 18, 14);
+    audioManager.setRoomAmbience(this.currentRoomId);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.isSceneReady = false;
@@ -377,6 +381,7 @@ export class VillaRoomScene extends Phaser.Scene {
       this.currentRoomId = roomId;
       this.roomBgImage.setTexture(this.ensureRoomTexture(roomId));
       this.rebuildAmbientProps();
+      audioManager.setRoomAmbience(roomId);
 
       // Snap local player to safe arrival coordinates
       const local = this.entities.get(this.initData.localSessionId);
@@ -653,6 +658,12 @@ export class VillaRoomScene extends Phaser.Scene {
         local.facing = dx < -0.05 ? "left" : dx > 0.05 ? "right" : local.facing;
         local.anim = "walk";
 
+        // Surface-aware realistic footstep foley synced to walk stride
+        if (now - this.lastFootstepAt >= 295) {
+          this.lastFootstepAt = now;
+          audioManager.playFootstep(this.getSurfaceAt(local.x, local.y));
+        }
+
         // Smooth walk-into-door portal check with cooldown so players never bounce back
         if (now >= this.doorCooldownUntil) {
           for (const door of layout.doors) {
@@ -736,6 +747,16 @@ export class VillaRoomScene extends Phaser.Scene {
         entity.emoteBubble.y = -98 + Math.sin(this.elapsed * 8) * 3;
       }
 
+      // Update dynamic directional drop shadow skewed away from room light source
+      const light = this.getPrimaryRoomLight();
+      const sdx = entity.x - light.x;
+      const sdy = entity.y - light.y;
+      const len = Math.max(40, Math.hypot(sdx, sdy));
+      const stretch = Math.min(1.55, 0.72 + len / 620);
+      entity.castShadow.setPosition((sdx / len) * 14, (sdy / len) * 6 + 3);
+      entity.castShadow.setScale(stretch, 1);
+      entity.castShadow.setRotation(Math.atan2(sdy, sdx) * 0.16);
+
       entity.ctx.clearRect(0, 0, entity.canvas.width, entity.canvas.height);
       entity.ctx.save();
       entity.ctx.translate(entity.canvas.width / 2, entity.canvas.height - 16);
@@ -775,29 +796,74 @@ export class VillaRoomScene extends Phaser.Scene {
     if (this.currentRoomId === "living_room") {
       const c = TV_CHANNEL_COLORS[Math.abs(this.tvChannel) % TV_CHANNEL_COLORS.length];
       this.tvAmbient = this.add
-        .ellipse(1042, 430, 120, 120, c, 0.18)
+        .ellipse(1042, 430, 170, 145, c, 0.22)
         .setBlendMode(Phaser.BlendModes.ADD);
       this.tvGlow = this.add.rectangle(1063, 430, 38, 76, c, 0.92);
-      this.ambientLayer.add([this.tvAmbient, this.tvGlow]);
+      // Warm golden-hour volumetric sunlight beam & floor lamp cone
+      const sunBeam1 = this.add
+        .ellipse(540, 330, 220, 320, 0xffe29e, 0.10)
+        .setRotation(-0.22)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const lampCone = this.add
+        .ellipse(844, 212, 230, 175, 0xffcf78, 0.16)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      this.ambientLayer.add([sunBeam1, lampCone, this.tvAmbient, this.tvGlow]);
+      // Subtle sunlit dust motes floating lazily in golden window light
+      for (let i = 0; i < 16; i++) {
+        const bx = Phaser.Math.Between(360, 880);
+        const by = Phaser.Math.Between(210, 520);
+        const dot = this.add
+          .circle(bx, by, Phaser.Math.Between(1.4, 2.6), 0xfff1c4, 0.36)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        this.mysteryMotes.push({ dot, bx, by, phase: Math.random() * Math.PI * 2 });
+        this.ambientLayer.add(dot);
+      }
     } else if (this.currentRoomId === "kitchen") {
-      for (let i = 0; i < 4; i++) {
-        const dot = this.add.circle(500 + (i - 1.5) * 9, 198, 6 + (i % 2) * 3, 0xfff8ec, 0.42);
+      const sunKitchen = this.add
+        .ellipse(720, 310, 280, 230, 0xffe7aa, 0.12)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      this.ambientLayer.add(sunKitchen);
+      for (let i = 0; i < 6; i++) {
+        const dot = this.add.circle(500 + (i - 2.5) * 8, 198, 5 + (i % 3) * 2.5, 0xfff8ec, 0.38);
         dot.setVisible(this.stoveBubbling);
         this.stoveSteamDots.push(dot);
         this.ambientLayer.add(dot);
       }
     } else if (this.currentRoomId === "bedroom") {
       this.lampGlow = this.add
-        .ellipse(425, 232, 230, 190, 0xffe096, 0.28)
+        .ellipse(425, 232, 290, 230, 0xffd888, 0.28)
         .setBlendMode(Phaser.BlendModes.ADD);
       this.lampGlow.setVisible(this.bedroomLampOn);
-      this.ambientLayer.add(this.lampGlow);
+      const moonCone = this.add
+        .ellipse(840, 260, 210, 260, 0x9ab4eb, 0.11)
+        .setRotation(0.18)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      this.ambientLayer.add([this.lampGlow, moonCone]);
+      for (let i = 0; i < 10; i++) {
+        const bx = Phaser.Math.Between(360, 920);
+        const by = Phaser.Math.Between(220, 490);
+        const dot = this.add
+          .circle(bx, by, 1.8, 0xffe8b5, 0.28)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        this.mysteryMotes.push({ dot, bx, by, phase: Math.random() * Math.PI * 2 });
+        this.ambientLayer.add(dot);
+      }
     } else if (this.currentRoomId === "garden") {
       for (let i = 0; i < 2; i++) {
         const ripple = this.add.ellipse(640, 438, 48 + i * 34, 24 + i * 18);
         ripple.setStrokeStyle(2, 0xffffff, 0.55);
         this.gardenRipples.push(ripple);
         this.ambientLayer.add(ripple);
+      }
+      // Drifting evening golden fireflies across the courtyard
+      for (let i = 0; i < 18; i++) {
+        const bx = Phaser.Math.Between(140, 1140);
+        const by = Phaser.Math.Between(240, 610);
+        const dot = this.add
+          .circle(bx, by, Phaser.Math.Between(2, 3.2), 0xffe68a, 0.52)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        this.mysteryMotes.push({ dot, bx, by, phase: Math.random() * Math.PI * 2 });
+        this.ambientLayer.add(dot);
       }
       this.rebuildGardenPropSprites();
     } else if (this.currentRoomId === "mystery_room") {
@@ -933,6 +999,10 @@ export class VillaRoomScene extends Phaser.Scene {
     speakingRing.setStrokeStyle(3, 0x62d49a, 0.95);
     container.add(speakingRing);
 
+    // Directional soft-blurred human drop shadow reacting to room light direction
+    const castShadow = this.add.ellipse(6, 4, 42, 14, 0x1e120a, 0.28);
+    container.add(castShadow);
+
     if (isLocal) {
       const ring = this.add.ellipse(0, 2, 48, 17, 0xf6c15b, 0.36);
       ring.setStrokeStyle(2.5, 0xfff3c4, 0.9);
@@ -1003,6 +1073,7 @@ export class VillaRoomScene extends Phaser.Scene {
       textureKey,
       container,
       sprite,
+      castShadow,
       speakingRing,
       nameTag,
       hostCrown,
@@ -1080,6 +1151,34 @@ export class VillaRoomScene extends Phaser.Scene {
     if (closest?.target.id !== this.nearbyTarget?.id) {
       this.nearbyTarget = closest?.target ?? null;
       this.initData.callbacks.onNearbyChange(this.nearbyTarget);
+    }
+  }
+
+  private getSurfaceAt(x: number, y: number): FootstepSurface {
+    if (this.currentRoomId === "kitchen") return "tile";
+    if (this.currentRoomId === "garden") return "gravel";
+    if (this.currentRoomId === "living_room" && x >= 416 && x <= 864 && y >= 360 && y <= 574) {
+      return "rug";
+    }
+    if (this.currentRoomId === "bedroom" && x >= 378 && x <= 834 && y >= 378 && y <= 578) {
+      return "rug";
+    }
+    return "wood";
+  }
+
+  private getPrimaryRoomLight(): { x: number; y: number } {
+    switch (this.currentRoomId) {
+      case "kitchen":
+        return { x: 735, y: 120 };
+      case "bedroom":
+        return this.bedroomLampOn ? { x: 425, y: 232 } : { x: 840, y: 100 };
+      case "garden":
+        return { x: 640, y: 210 };
+      case "mystery_room":
+        return { x: 640, y: 160 };
+      case "living_room":
+      default:
+        return { x: 640, y: 120 };
     }
   }
 

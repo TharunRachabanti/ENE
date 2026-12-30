@@ -109,6 +109,12 @@ Last updated: 2026-12-28
 - [x] Upgraded `CharacterArt.ts` to play the real painted sprite-sheet animations (`idle_0..3`, `run_0..3`, `jump`, `attack`, `hurt`, `die`) with soft dynamic ground shadow, subtle squash/stretch breathing, wearable accessory overlays, and bust portraits in Character Select / Lobby / Profile cards.
 - [x] 32/32 unit tests passing + full 5-workspace build + Capacitor Android copy verified.
 
+#### Post-V1 Enhancement: Cinematic Atmosphere, Surface Foley & Acoustic Voice Occlusion
+- [x] **Surface-aware footstep foley** (`AudioManager.playFootstep`): distinct Web Audio synthesis for `wood`, `rug`, `tile`, and `gravel`, synced to player stride cadence inside `VillaRoomScene`.
+- [x] **Room ambient soundscapes** (`AudioManager.setRoomAmbience`): rhythmic ceiling-fan hum (Living Room), pot simmer + faint utensil clink (Kitchen), hushed evening breeze (Bedroom), cricket double-chirps (Garden), and grandfather clock tick-tock (Mystery Room).
+- [x] **Acoustic voice occlusion** (`VoiceManager.ts`): Web Audio `BiquadFilterNode` low-pass filter (`18000 Hz` open in same room → smoothly muffled `720 Hz` across walls/doorways).
+- [x] **Dynamic lighting & film-set dressing**: volumetric golden window light cones, sunlit dust motes, Garden evening fireflies, light-reactive directional cast shadows under every character, wall-floor ambient occlusion, vintage tripod cinema camera + Goa duffel + shooting scripts + film canisters (Living Room), steel chai kettle + cutting glasses (Kitchen), half-packed bag + storyboards (Bedroom), gravel speckles (Garden), and subtle SVG film grain + warm aged-parchment/brass CSS vignette.
+
 ### Next Recommended Action
 1. Review [docs/deployment/BETA_RELEASE_CHECKLIST.md](./docs/deployment/BETA_RELEASE_CHECKLIST.md) and provision production hosting (Cloudflare Pages + Colyseus Cloud / Docker VPS + optional Supabase) when ready.
 2. Run your first live 6-friend beta session and track the primary metric: whether the group voluntarily books another ENE night within 7 days!

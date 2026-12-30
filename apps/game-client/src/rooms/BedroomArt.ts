@@ -232,6 +232,31 @@ export function createBedroomCanvas(): HTMLCanvasElement {
   ctx.fill();
   ctx.stroke();
 
+  // Crumpled storyboard sheets & half-packed Goa duffel near bed
+  ctx.fillStyle = "#FAF0DC";
+  ctx.strokeStyle = "rgba(58, 38, 26, 0.45)";
+  ctx.lineWidth = 1.4;
+  ctx.save();
+  ctx.translate(316, 488);
+  ctx.rotate(0.28);
+  ctx.fillRect(-14, -10, 28, 20);
+  ctx.strokeRect(-14, -10, 28, 20);
+  ctx.restore();
+  ctx.fillStyle = "#627358";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(216, 496, 56, 26, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle floor-wall ambient occlusion
+  const ao = ctx.createLinearGradient(0, 196, 0, 232);
+  ao.addColorStop(0, "rgba(28, 16, 10, 0.28)");
+  ao.addColorStop(1, "rgba(28, 16, 10, 0)");
+  ctx.fillStyle = ao;
+  ctx.fillRect(86, 196, W - 172, 36);
+
   return canvas;
 }
 

@@ -7,6 +7,7 @@ interface RemotePeerAudio {
   pc: RTCPeerConnection;
   audioEl: HTMLAudioElement;
   source: MediaStreamAudioSourceNode | null;
+  occlusionFilter: BiquadFilterNode;
   gain: GainNode;
   panner: StereoPannerNode;
   analyser: AnalyserNode;
@@ -268,6 +269,11 @@ export class VoiceManager {
     audioEl.muted = true; // Actual spatial output plays via Web Audio Gain + StereoPanner!
     audioEl.setAttribute("playsinline", "true");
 
+    const occlusionFilter = ctx.createBiquadFilter();
+    occlusionFilter.type = "lowpass";
+    occlusionFilter.frequency.value = 18000;
+    occlusionFilter.Q.value = 0.7;
+
     const gain = ctx.createGain();
     gain.gain.value = 0;
     const panner = ctx.createStereoPanner();
@@ -275,6 +281,7 @@ export class VoiceManager {
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
 
+    occlusionFilter.connect(gain);
     gain.connect(panner);
     panner.connect(analyser);
     analyser.connect(ctx.destination);
@@ -284,6 +291,7 @@ export class VoiceManager {
       pc,
       audioEl,
       source: null,
+      occlusionFilter,
       gain,
       panner,
       analyser,
@@ -314,7 +322,7 @@ export class VoiceManager {
       audioEl.play().catch(() => {});
       if (record.source) record.source.disconnect();
       record.source = ctx.createMediaStreamSource(stream);
-      record.source.connect(gain);
+      record.source.connect(occlusionFilter);
     };
 
     pc.onconnectionstatechange = () => {
@@ -347,6 +355,7 @@ export class VoiceManager {
     if (!peer) return;
     try {
       peer.source?.disconnect();
+      peer.occlusionFilter.disconnect();
       peer.gain.disconnect();
       peer.panner.disconnect();
       peer.analyser.disconnect();
@@ -410,6 +419,10 @@ export class VoiceManager {
             intercomActive,
             locallyMuted,
           });
+          // Acoustic wall occlusion: crisp in same room, smoothly muffled through walls/doorways
+          const sameRoom = me.currentRoom === remote.currentRoom;
+          const cutoffHz = sameRoom ? 18000 : 720;
+          peer.occlusionFilter.frequency.setTargetAtTime(cutoffHz, now, 0.14);
           peer.gain.gain.setTargetAtTime(mix.gain, now, 0.06);
           peer.panner.pan.setTargetAtTime(mix.pan, now, 0.06);
 

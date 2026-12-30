@@ -1,3 +1,7 @@
+import type { VillaRoomId } from "@ene/shared-types";
+
+export type FootstepSurface = "wood" | "rug" | "tile" | "gravel";
+
 /**
  * ENE Audio Manager — supports two seamless BGM modes:
  *   1) Drop-in custom soundtrack at `/audio/bgm.mp3` (or `/audio/bgm.ogg`)
@@ -19,6 +23,9 @@ export class AudioManager {
   private customBgmChecked = false;
   private customBgmAvailable = false;
   private fadeTimer: number | null = null;
+  private currentRoom: VillaRoomId | null = null;
+  private ambienceTimer: number | null = null;
+  private ambienceTick = 0;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -127,6 +134,126 @@ export class AudioManager {
 
   setSfxEnabled(enabled: boolean): void {
     this.sfxEnabled = enabled;
+  }
+
+  /** Switches subtle room-specific ambient foley (ceiling fan, crickets, pot simmer, clock tick). */
+  setRoomAmbience(roomId: VillaRoomId): void {
+    this.currentRoom = roomId;
+    if (this.ambienceTimer !== null) return;
+    this.ambienceTimer = window.setInterval(() => {
+      if (!this.sfxEnabled || !this.ctx || this.ctx.state !== "running" || !this.currentRoom) return;
+      const now = this.ctx.currentTime;
+      const vol = this.volume * this.duckFactor;
+      if (vol < 0.02) return;
+      this.ambienceTick += 1;
+
+      if (this.currentRoom === "garden") {
+        // Evening crickets: gentle alternating double-chirp bursts
+        if (this.ambienceTick % 2 === 0 || Math.random() < 0.35) {
+          const base = 3650 + Math.random() * 480;
+          this.playCricketChirp(this.ctx, now, base, 0.011 * vol);
+          this.playCricketChirp(this.ctx, now + 0.09, base + 40, 0.009 * vol);
+        }
+      } else if (this.currentRoom === "living_room") {
+        // Quiet rhythmic ceiling-fan air whoosh
+        this.playNoiseBurst(this.ctx, now, 0.55, 210, 0.6, 0.009 * vol);
+      } else if (this.currentRoom === "kitchen") {
+        // Gentle simmering biryani pot + rare faint utensil clink
+        this.playNoiseBurst(this.ctx, now, 0.42, 1650, 1.2, 0.008 * vol);
+        if (this.ambienceTick % 7 === 0) {
+          this.playTone(2150, 1980, 0.07, "sine", 0.016, 0.05);
+        }
+      } else if (this.currentRoom === "mystery_room") {
+        // Subtle grandfather clock tick-tock
+        const tickFreq = this.ambienceTick % 2 === 0 ? 780 : 610;
+        this.playTone(tickFreq, tickFreq * 0.72, 0.045, "triangle", 0.018);
+      } else if (this.currentRoom === "bedroom") {
+        // Hushed evening window breeze
+        if (this.ambienceTick % 2 === 0) {
+          this.playNoiseBurst(this.ctx, now, 0.7, 340, 0.5, 0.007 * vol);
+        }
+      }
+    }, 950);
+  }
+
+  /** Surface-aware natural footstep foley synced to player stride. */
+  playFootstep(surface: FootstepSurface): void {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    const pitchVar = 0.92 + Math.random() * 0.16;
+    const v = this.volume * 0.5;
+
+    if (surface === "wood") {
+      // Warm hollow teak heel thud + faint grain creak
+      this.playTone(135 * pitchVar, 68 * pitchVar, 0.065, "triangle", 0.075 * v);
+      this.playNoiseBurst(ctx, now, 0.04, 480 * pitchVar, 1.6, 0.022 * v);
+    } else if (surface === "rug") {
+      // Soft muffled woven rug step
+      this.playTone(95 * pitchVar, 58 * pitchVar, 0.055, "sine", 0.045 * v);
+      this.playNoiseBurst(ctx, now, 0.045, 290 * pitchVar, 0.9, 0.015 * v);
+    } else if (surface === "tile") {
+      // Crisp ceramic tile tap & subtle scuff
+      this.playTone(280 * pitchVar, 130 * pitchVar, 0.04, "triangle", 0.055 * v);
+      this.playNoiseBurst(ctx, now + 0.01, 0.035, 1950 * pitchVar, 2.2, 0.022 * v);
+    } else {
+      // Crunchy garden gravel step
+      this.playNoiseBurst(ctx, now, 0.065, 1250 * pitchVar, 1.1, 0.032 * v);
+      this.playNoiseBurst(ctx, now + 0.025, 0.04, 2400 * pitchVar, 1.8, 0.018 * v);
+    }
+  }
+
+  private playNoiseBurst(
+    ctx: AudioContext,
+    startTime: number,
+    duration: number,
+    centerHz: number,
+    q: number,
+    peakGain: number
+  ): void {
+    if (peakGain <= 0.0005) return;
+    const len = Math.max(128, Math.floor(ctx.sampleRate * duration));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(centerHz, startTime);
+    filter.Q.setValueAtTime(q, startTime);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.015, duration * 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(startTime);
+    src.stop(startTime + duration + 0.02);
+  }
+
+  private playCricketChirp(
+    ctx: AudioContext,
+    startTime: number,
+    freq: number,
+    peakGain: number
+  ): void {
+    if (peakGain <= 0.0005) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, startTime);
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.065);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startTime);
+    osc.stop(startTime + 0.075);
   }
 
   setVolume(value: number): void {
@@ -324,6 +451,10 @@ export class AudioManager {
   destroy(): void {
     this.stopCustomBgm();
     this.stopAcousticGroove();
+    if (this.ambienceTimer !== null) {
+      window.clearInterval(this.ambienceTimer);
+      this.ambienceTimer = null;
+    }
     if (this.ctx) {
       this.ctx.close().catch(() => {});
       this.ctx = null;

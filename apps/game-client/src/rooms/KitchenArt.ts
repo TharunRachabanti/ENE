@@ -238,6 +238,29 @@ export function createKitchenCanvas(): HTMLCanvasElement {
   ctx.fill();
   ctx.stroke();
 
+  // Late-night ENE realism: steel chai kettle + 2 cutting chai glasses on counter
+  ctx.fillStyle = "#C7CFD6";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(846, 212, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#D4884B";
+  for (const gx of [876, 894]) {
+    ctx.beginPath();
+    ctx.arc(gx, 216, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Subtle ambient occlusion along counter baseboard
+  const ao = ctx.createLinearGradient(0, 196, 0, 232);
+  ao.addColorStop(0, "rgba(28, 16, 10, 0.25)");
+  ao.addColorStop(1, "rgba(28, 16, 10, 0)");
+  ctx.fillStyle = ao;
+  ctx.fillRect(86, 196, W - 172, 36);
+
   return canvas;
 }
 

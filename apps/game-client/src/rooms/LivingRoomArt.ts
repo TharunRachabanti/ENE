@@ -153,7 +153,123 @@ export function createLivingRoomCanvas(): HTMLCanvasElement {
   // Indie short-film clapperboard prop on lower coffee table corner
   drawClapperboard(ctx, 574, 358);
 
+  // ENE film-set realism: vintage film camera on tripod, Goa duffel bag, scattered scripts & canisters
+  drawFilmTripodCamera(ctx, 294, 520);
+  drawGoaDuffelAndScripts(ctx, 916, 540);
+  drawWallAmbientOcclusion(ctx, W, H);
+
   return canvas;
+}
+
+function drawFilmTripodCamera(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  // Soft shadow
+  ctx.fillStyle = "rgba(32, 18, 10, 0.25)";
+  ctx.beginPath();
+  ctx.ellipse(0, 26, 26, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Tripod legs
+  ctx.strokeStyle = "#2A2420";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(-18, 25);
+  ctx.moveTo(0, -10);
+  ctx.lineTo(18, 25);
+  ctx.moveTo(0, -10);
+  ctx.lineTo(0, 28);
+  ctx.stroke();
+  // Vintage cinema camera body + lens + film reels
+  ctx.fillStyle = "#2E3138";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-14, -24, 28, 18, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#4A5260";
+  ctx.fillRect(14, -20, 8, 10);
+  ctx.strokeRect(14, -20, 8, 10);
+  ctx.fillStyle = "#1E2228";
+  ctx.beginPath();
+  ctx.arc(-6, -30, 8, 0, Math.PI * 2);
+  ctx.arc(8, -29, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#C94C42";
+  ctx.beginPath();
+  ctx.arc(-8, -19, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGoaDuffelAndScripts(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  // Scattered shooting scripts & folded Goa road map
+  ctx.fillStyle = "#F7EBD2";
+  ctx.strokeStyle = "rgba(58, 38, 26, 0.45)";
+  ctx.lineWidth = 1.4;
+  ctx.save();
+  ctx.translate(-34, 16);
+  ctx.rotate(-0.22);
+  ctx.fillRect(-16, -12, 32, 24);
+  ctx.strokeRect(-16, -12, 32, 24);
+  ctx.strokeStyle = "#8C6D4E";
+  ctx.beginPath();
+  ctx.moveTo(-10, -5);
+  ctx.lineTo(10, -5);
+  ctx.moveTo(-10, 1);
+  ctx.lineTo(6, 1);
+  ctx.stroke();
+  ctx.restore();
+
+  // Olive canvas Goa duffel bag
+  ctx.fillStyle = "rgba(32, 18, 10, 0.25)";
+  ctx.beginPath();
+  ctx.ellipse(0, 12, 30, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#5D6F4B";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(-26, -12, 52, 24, 11);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = "#3A261A";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-10, -12);
+  ctx.quadraticCurveTo(0, -22, 10, -12);
+  ctx.stroke();
+  // Round film reel canister leaning next to bag
+  ctx.fillStyle = "#8B939E";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(34, 6, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#D4DBE3";
+  ctx.beginPath();
+  ctx.arc(34, 6, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWallAmbientOcclusion(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+  const topAO = ctx.createLinearGradient(0, 196, 0, 232);
+  topAO.addColorStop(0, "rgba(28, 16, 10, 0.30)");
+  topAO.addColorStop(1, "rgba(28, 16, 10, 0)");
+  ctx.fillStyle = topAO;
+  ctx.fillRect(86, 196, W - 172, 36);
+
+  const botAO = ctx.createLinearGradient(0, H - 76, 0, H - 44);
+  botAO.addColorStop(0, "rgba(28, 16, 10, 0)");
+  botAO.addColorStop(1, "rgba(28, 16, 10, 0.24)");
+  ctx.fillStyle = botAO;
+  ctx.fillRect(86, H - 76, W - 172, 32);
 }
 
 function drawWallWindow(
