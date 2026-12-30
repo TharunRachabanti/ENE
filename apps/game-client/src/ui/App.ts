@@ -41,6 +41,7 @@ import { audioManager } from "../audio/AudioManager";
 import { VoiceManager } from "../audio/VoiceManager";
 import {
   drawCharacterOnCanvas,
+  preloadCharacterSprites,
   renderCharacterAvatarDataUrl,
 } from "../characters/CharacterArt";
 import {
@@ -181,6 +182,7 @@ export class EneUIApp {
     audioManager.setMusicEnabled(this.savedProfile.preferences.musicEnabled);
     audioManager.setSfxEnabled(this.savedProfile.preferences.sfxEnabled);
     audioManager.setVolume(this.savedProfile.preferences.volume);
+    preloadCharacterSprites();
 
     // Upgrade to Supabase Anonymous Auth seamlessly if env vars are configured
     void this.auth.ensureGuestSession().then((synced) => {

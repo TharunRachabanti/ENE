@@ -468,11 +468,12 @@ body,
 }
 
 .ene-char-thumb {
-  width: 52px;
-  height: 52px;
-  object-fit: contain;
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
   border-radius: 12px;
-  background: rgba(246, 224, 184, 0.35);
+  border: 2px solid rgba(42, 28, 20, 0.25);
+  background: #1e242e;
 }
 
 .ene-char-dot {

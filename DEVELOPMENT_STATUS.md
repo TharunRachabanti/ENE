@@ -103,11 +103,11 @@ Last updated: 2026-12-28
 - [x] ENE Hyderabad-to-Goa villa props: framed vintage sky-blue convertible sunset poster & film clapperboard (`LivingRoomArt.ts`), Charminar sunset silhouette print (`BedroomArt.ts`), and overhead warm string-light party festoons (`GardenArt.ts`).
 - [x] 32/32 unit tests passing (3 new sticker validation & rate-limit tests) + full 5-workspace build.
 
-#### Post-V1 Enhancement: Pure 2D Vector Chibi ENE Crew Avatars
-- [x] Replaced all circular photographic cutouts with **100% hand-drawn 2D vector chibi game sprites** in `CharacterArt.ts` (zero photo cutouts or probing) covering **Tharun** (`vivek`/host slot), **Kaushik**, **Karthik**, **Uppi**, **Shirley**, and **Rishi** with custom hairstyles, round wire-rim glasses, beards/mustache/stubble, backpack straps, camera strap, graphic tee, open shirt + pendant, polo collar, cargo pants, and sneakers.
-- [x] Added elastic chibi walk-cycle (leg/arm swing, head bob, torso squash & stretch), subtle idle breathing, shrinking ground shadow, expressive double-catchlight anime eyes, and mood reactions (`idle`, `walk`, `sit`, `wave`, `laugh`, `dance`, `cry`, `surprise`).
-- [x] Synced across Character Select (3×2 grid with chibi sprites & taglines), Friend Lobby seats, Welcome porch lineup (all 6 crew), Group Memory Card, and in-game Villa sprites with a crisp vector **golden host crown icon** above `nameTag` (`y: -96`).
-- [x] Deleted photographic PNG cutouts from `apps/game-client/public/assets/avatars/`.
+#### Post-V1 Enhancement: Studio-Style Painted 2D Chibi Sprite Sheets (All 6 Friends)
+- [x] Generated cohesive 2D illustrated character sheets matching Tharun's exact reference sheet style (`Idle` 4f, `Run` 4f, `Jump`, `Attack`, `Hurt`, `Die`, square bust portrait) for all 6 real friends: **Tharun** (`vivek`), **Kaushik**, **Karthik**, **Uppi**, **Shirley**, and **Rishi**.
+- [x] Built reusable transparent flood-fill slicer (`scripts/slice_character_sheet.py`) and exported **78 crisp PNG frames** (`160×160` sprites + `256×256` `portrait.png`) into `apps/game-client/public/assets/avatars/<id>/`.
+- [x] Upgraded `CharacterArt.ts` to play the real painted sprite-sheet animations (`idle_0..3`, `run_0..3`, `jump`, `attack`, `hurt`, `die`) with soft dynamic ground shadow, subtle squash/stretch breathing, wearable accessory overlays, and bust portraits in Character Select / Lobby / Profile cards.
+- [x] 32/32 unit tests passing + full 5-workspace build + Capacitor Android copy verified.
 
 ### Next Recommended Action
 1. Review [docs/deployment/BETA_RELEASE_CHECKLIST.md](./docs/deployment/BETA_RELEASE_CHECKLIST.md) and provision production hosting (Cloudflare Pages + Colyseus Cloud / Docker VPS + optional Supabase) when ready.
