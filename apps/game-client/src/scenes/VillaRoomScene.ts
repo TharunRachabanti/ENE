@@ -744,7 +744,7 @@ export class VillaRoomScene extends Phaser.Scene {
       entity.emoteBubble.setVisible(showEmote);
       if (showEmote && entity.activeEmote) {
         entity.emoteText.setText(EMOTE_BY_ID[entity.activeEmote].symbol);
-        entity.emoteBubble.y = -98 + Math.sin(this.elapsed * 8) * 3;
+        entity.emoteBubble.y = -114 + Math.sin(this.elapsed * 8) * 3;
       }
 
       // Update dynamic directional drop shadow skewed away from room light source
@@ -1014,28 +1014,28 @@ export class VillaRoomScene extends Phaser.Scene {
 
     const label = `${p.displayName}`;
     const nameTag = this.add
-      .text(0, -96, label, {
+      .text(0, -108, label, {
         fontFamily: "Fredoka, Trebuchet MS, sans-serif",
-        fontSize: "13px",
+        fontSize: "12.5px",
         color: "#FFF8EC",
-        backgroundColor: isLocal ? "rgba(223, 100, 66, 0.9)" : "rgba(58, 38, 26, 0.8)",
-        padding: { x: 8, y: 3 },
+        backgroundColor: isLocal ? "rgba(184, 78, 48, 0.92)" : "rgba(38, 25, 18, 0.86)",
+        padding: { x: 9, y: 3 },
       })
       .setOrigin(0.5, 1);
     container.add(nameTag);
 
     // Crisp illustrated golden host crown icon floating cleanly above the host's name tag
     const hostCrown = this.add.graphics();
-    hostCrown.fillStyle(0xf6c15b, 1);
-    hostCrown.lineStyle(2, 0x2a1c14, 1);
+    hostCrown.fillStyle(0xf0bc52, 1);
+    hostCrown.lineStyle(1.8, 0x2a1c14, 1);
     hostCrown.beginPath();
-    hostCrown.moveTo(-9, -124);
-    hostCrown.lineTo(-10, -135);
-    hostCrown.lineTo(-4, -129);
-    hostCrown.lineTo(0, -138);
-    hostCrown.lineTo(4, -129);
-    hostCrown.lineTo(10, -135);
-    hostCrown.lineTo(9, -124);
+    hostCrown.moveTo(-8, -135);
+    hostCrown.lineTo(-9.5, -145);
+    hostCrown.lineTo(-3.5, -139.5);
+    hostCrown.lineTo(0, -148);
+    hostCrown.lineTo(3.5, -139.5);
+    hostCrown.lineTo(9.5, -145);
+    hostCrown.lineTo(8, -135);
     hostCrown.closePath();
     hostCrown.fillPath();
     hostCrown.strokePath();
@@ -1045,7 +1045,7 @@ export class VillaRoomScene extends Phaser.Scene {
     const bubbleBg = this.add.circle(0, 0, 18, 0xfff8ec, 0.96);
     bubbleBg.setStrokeStyle(2.5, 0x3a261a, 0.9);
     const emoteText = this.add.text(0, 0, "", { fontSize: "20px" }).setOrigin(0.5, 0.5);
-    const emoteBubble = this.add.container(30, -108, [bubbleBg, emoteText]).setVisible(false);
+    const emoteBubble = this.add.container(30, -118, [bubbleBg, emoteText]).setVisible(false);
     container.add(emoteBubble);
 
     return {

@@ -17,6 +17,7 @@ const reportLimiter = new SlidingWindowRateLimiter(5, 60_000);
 
 const PORT = Number(process.env.PORT ?? 2567);
 const allowedOrigins = (
+  process.env.ALLOWED_ORIGINS ??
   process.env.CORS_ORIGINS ??
   "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,capacitor://localhost,http://localhost"
 )

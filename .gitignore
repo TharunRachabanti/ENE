@@ -32,6 +32,10 @@ coverage/
 playwright-report/
 test-results/
 
+# Python caches
+__pycache__/
+*.pyc
+
 # Mobile native build caches (Phase 6)
 apps/mobile/android/app/build/
 apps/mobile/android/.gradle/
