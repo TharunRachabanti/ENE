@@ -5,6 +5,7 @@ export default defineConfig({
     port: 5173,
     host: true,
     strictPort: false,
+    allowedHosts: true,
   },
   build: {
     target: "es2022",

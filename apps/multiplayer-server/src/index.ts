@@ -37,10 +37,11 @@ export const server = defineServer({
             callback(null, true);
             return;
           }
-          // Allow LAN testing on local private networks during development
+          // Allow LAN testing and Cloudflare Quick Tunnels during development
           if (
             process.env.NODE_ENV !== "production" &&
-            /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(origin)
+            (/^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(origin) ||
+              /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin))
           ) {
             callback(null, true);
             return;
