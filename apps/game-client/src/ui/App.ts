@@ -41,8 +41,6 @@ import { audioManager } from "../audio/AudioManager";
 import { VoiceManager } from "../audio/VoiceManager";
 import {
   drawCharacterOnCanvas,
-  onCustomAvatarLoaded,
-  preloadCustomAvatars,
   renderCharacterAvatarDataUrl,
 } from "../characters/CharacterArt";
 import {
@@ -183,15 +181,6 @@ export class EneUIApp {
     audioManager.setMusicEnabled(this.savedProfile.preferences.musicEnabled);
     audioManager.setSfxEnabled(this.savedProfile.preferences.sfxEnabled);
     audioManager.setVolume(this.savedProfile.preferences.volume);
-
-    // Preload real friend cutout PNGs from /assets/avatars/<id>.png & refresh cached cards
-    preloadCustomAvatars();
-    onCustomAvatarLoaded(() => {
-      this.avatarCache.clear();
-      if (this.screen === "character_select" || this.screen === "lobby" || this.openModal === "profile") {
-        this.render();
-      }
-    });
 
     // Upgrade to Supabase Anonymous Auth seamlessly if env vars are configured
     void this.auth.ensureGuestSession().then((synced) => {

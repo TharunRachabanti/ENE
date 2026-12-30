@@ -1,18 +1,16 @@
-# ENE Custom Crew Avatar Drop-In Folder
+# ENE Illustrated 2D Chibi Avatars
 
-Drop square PNG headshots (recommended `256×256` with transparent or clean circular edges) into this folder to use real friend/crew photos on the animated chibi bodies throughout ENE.
+ENE uses **100% hand-drawn 2D vector chibi game sprites** rendered by `src/characters/CharacterArt.ts` (zero photo cutouts).
 
-If a PNG is missing, ENE automatically falls back to the built-in stylized human chibi illustration for that character.
+## Crew Slots
 
-## Supported Filenames
-
-| Filename | Character Slot | Role |
+| ID | Display Name | Look |
 |---|---|---|
-| `vivek.png` | `vivek` | The Director |
-| `kaushik.png` | `kaushik` | The Actor |
-| `karthik.png` | `karthik` | The Planner |
-| `uppi.png` | `uppi` | The Sound Guy |
-| `shirley.png` | `shirley` | The Spark |
-| `rishi.png` | `rishi` | Goa Driver |
+| `vivek` | **Tharun** (Host slot) | Messy dark curly hair, round wire-rim glasses, full trimmed beard, black crewneck tee, backpack straps, dark cargo pants, black/white sneakers |
+| `kaushik` | **Kaushik** | Fluffy unruly curly mop, round glasses, light stubble, unbuttoned casual overshirt, graphic tee |
+| `karthik` | **Karthik** | Wavy curly hair, energetic wide smile, red casual open shirt, gold pendant |
+| `uppi` | **Uppi** | Neat dark hair, mustache + short beard/goatee, dark blue polo shirt |
+| `shirley` | **Shirley** | Wavy shoulder-length dark hair, confident smile, cream/beige top |
+| `rishi` | **Rishi** | Tousled hair, light stubble, olive-green jacket with miniature camera strap |
 
-Changes take effect after refreshing the browser (no code edits required).
+All avatars animate with idle breathing, elastic walk-cycle squash/stretch & head bob, arm/leg swing, sitting, waving, laughing, dancing, crying, and surprised reactions.

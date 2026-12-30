@@ -52,6 +52,7 @@ interface PlayerEntity {
   sprite: Phaser.GameObjects.Image;
   speakingRing: Phaser.GameObjects.Ellipse;
   nameTag: Phaser.GameObjects.Text;
+  hostCrown: Phaser.GameObjects.Graphics;
   emoteBubble: Phaser.GameObjects.Container;
   emoteText: Phaser.GameObjects.Text;
 }
@@ -564,8 +565,9 @@ export class VillaRoomScene extends Phaser.Scene {
           }
         }
 
-        const label = `${p.isOwner ? "HOST " : ""}${p.displayName}${p.isConnected ? "" : " (away)"}`;
+        const label = `${p.displayName}${p.isConnected ? "" : " (away)"}`;
         entity.nameTag.setText(label);
+        entity.hostCrown.setVisible(Boolean(p.isOwner));
         entity.container.setAlpha(p.isConnected ? 1 : 0.48);
       }
 
@@ -940,7 +942,7 @@ export class VillaRoomScene extends Phaser.Scene {
     const sprite = this.add.image(0, -47, textureKey);
     container.add(sprite);
 
-    const label = `${p.isOwner ? "HOST " : ""}${p.displayName}`;
+    const label = `${p.displayName}`;
     const nameTag = this.add
       .text(0, -96, label, {
         fontFamily: "Fredoka, Trebuchet MS, sans-serif",
@@ -951,6 +953,24 @@ export class VillaRoomScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 1);
     container.add(nameTag);
+
+    // Crisp illustrated golden host crown icon floating cleanly above the host's name tag
+    const hostCrown = this.add.graphics();
+    hostCrown.fillStyle(0xf6c15b, 1);
+    hostCrown.lineStyle(2, 0x2a1c14, 1);
+    hostCrown.beginPath();
+    hostCrown.moveTo(-9, -124);
+    hostCrown.lineTo(-10, -135);
+    hostCrown.lineTo(-4, -129);
+    hostCrown.lineTo(0, -138);
+    hostCrown.lineTo(4, -129);
+    hostCrown.lineTo(10, -135);
+    hostCrown.lineTo(9, -124);
+    hostCrown.closePath();
+    hostCrown.fillPath();
+    hostCrown.strokePath();
+    hostCrown.setVisible(Boolean(p.isOwner));
+    container.add(hostCrown);
 
     const bubbleBg = this.add.circle(0, 0, 18, 0xfff8ec, 0.96);
     bubbleBg.setStrokeStyle(2.5, 0x3a261a, 0.9);
@@ -985,6 +1005,7 @@ export class VillaRoomScene extends Phaser.Scene {
       sprite,
       speakingRing,
       nameTag,
+      hostCrown,
       emoteBubble,
       emoteText,
     };
